@@ -6,10 +6,12 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 
+from . import templates
 from .dispatcher import run_unit
 from .manifest import MANIFEST_NAME, STAGED_HOOKS, load_and_validate
 
 SAMPLE = "fixture line \u2014 done \u2705 \U0001F389\n"
+MESSAGE_HOOKS = ("commit-msg", "prepare-commit-msg")   # get an empty-message check
 
 
 @contextmanager
@@ -95,11 +97,11 @@ def run_tests(unit_dir: Path) -> list:
                 args = ["main"]
             try:
                 results.append((hook, _check(record, unit_dir, hook, args, stdin, files)))
-                if hook == "commit-msg":
+                if hook in MESSAGE_HOOKS:
                     message.write_bytes(b"")
                     run_unit(record, unit_dir, hook, args, b"", dict(os.environ, GITHOOK_FORGE_HOOK=hook))
                     left = message.read_bytes().strip()
-                    results.append(("commit-msg, empty message",
+                    results.append((f"{hook}, empty message",
                                     "added text to an empty message, so git cannot abort" if left else None))
             except (OSError, subprocess.CalledProcessError, ValueError) as e:
                 results.append((hook, f"could not run: {e}"))
@@ -164,13 +166,27 @@ jobs:
 """
 
 
-def init_unit(folder: Path, profile: str = "exec", ci: bool = False) -> list:
-    """Write a starter unit. Existing files are never overwritten."""
+def init_unit(folder: Path, profile: str | None = None, ci: bool = False,
+              hook: str | None = None, pattern: str | None = None,
+              text: list | None = None) -> list:
+    """Write a starter unit. Existing files are never overwritten.
+
+    With no `pattern`, the original two starters are written exactly as before
+    (`--profile exec|text-transform`). With a `pattern`, `templates` renders it.
+    """
+    folder = Path(folder)
     name = folder.resolve().name.lower().replace(" ", "-")
-    template = _TRANSFORM_MANIFEST if profile == "text-transform" else _EXEC_MANIFEST
-    files = {MANIFEST_NAME: template.format(name=name)}
-    if profile == "exec":
-        files["hook.py"] = _ENTRY
+    if pattern is not None or hook is not None:
+        if pattern is None:
+            raise ValueError("--hook needs --pattern, e.g. --pattern append")
+        files = templates.render(name, pattern=pattern, hook=hook,
+                                 profile=profile, text=text)
+    else:
+        profile = profile or "exec"
+        template = _TRANSFORM_MANIFEST if profile == "text-transform" else _EXEC_MANIFEST
+        files = {MANIFEST_NAME: template.format(name=name)}
+        if profile == "exec":
+            files["hook.py"] = _ENTRY
     if ci:
         files[".github/workflows/unit.yml"] = _WORKFLOW
     existing = [f for f in files if (folder / f).exists()]

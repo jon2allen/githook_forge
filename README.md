@@ -91,6 +91,8 @@ githook-forge log [-n N] [--hook H] [--unit U] [--since 2h] [--json]
 githook-forge run <hook> [args...]              # manual dispatch
 githook-forge tui                               # space=toggle, i=install, l=logs, q=quit
 githook-forge init-unit <dir> [--profile text-transform] [--ci]
+githook-forge init-unit <dir> --pattern append|prefix|transform \
+    [--hook <hook>] [--text TEXT | --text OLD=NEW ...]   # ready-made starters
 githook-forge verify <dir>
 githook-forge test <dir | name> [--trust]
 githook-forge sign <dir> --key <ssh key>
@@ -99,6 +101,11 @@ githook-forge config fail-closed on|off
 githook-forge config debug on|off          # trace every hook/stage/unit start+finish
 githook-forge config diff-debug on|off     # show changed lines inline + full diff in the log
 ```
+
+`--pattern append` and `--pattern prefix` write a small `exec` unit with one
+settings block at the top. `--pattern transform` writes a `text-transform` unit
+instead: literal replacements only, no code, and no `--trust` needed to install it.
+Without `--pattern`, `init-unit` still writes the original `commit-msg` starter.
 
 With no `@ref`, a `github:` install takes the latest release, or the default branch
 if the repository has none.

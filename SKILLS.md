@@ -26,6 +26,27 @@ githook-forge install --trust ./my-unit
 githook-forge install --trust github:yourname/my-unit[@ref]
 ```
 
+For the three common message jobs, ask for a pattern instead of writing the script
+yourself. The generator fills in the manifest, the safety rules and a settings
+block:
+
+```bash
+# Add a line after the message (exec: no code-free way to add text yet).
+githook-forge init-unit signature --pattern append --text "Crafted by Jon Allen"
+
+# Prefix messages that arrive with -m/-F (prepare-commit-msg, guarded).
+githook-forge init-unit branch-prefix --pattern prefix \
+    --hook prepare-commit-msg --text "[ABC-1] "
+
+# Replace literal strings: a text-transform unit, so no code and no --trust.
+githook-forge init-unit cleaner --pattern transform --text "WIP=draft" --text "TODO="
+```
+
+`--hook` defaults to the pattern's own hook (`commit-msg` for all three);
+`--profile` is not needed, because the pattern picks it. Patterns ship for
+`append` and `prefix` on `commit-msg`/`prepare-commit-msg`, and `transform` on
+`pre-commit`/`pre-merge-commit`/`commit-msg`. Anything else stays hand-written.
+
 `github:` without `@ref` takes the latest release, or the default branch if there is
 none. A sdist on PyPI that ships the manifest installs as `pypi:name[==version]`.
 From a local git checkout, files that git ignores are not copied.
@@ -113,10 +134,16 @@ the same name:
 exec "$(cd "$(dirname "$0")" && pwd)/$GITHOOK_FORGE_HOOK" "$@"
 ```
 
-## 5. Example units (all 8 hook types)
+## 5. Example units
 
 Each unit lives in its own directory with a `githook_forge.toml` and `hook.py`
 (install with `githook-forge install --trust ./<unit-dir>`).
+
+The message examples here are the hand-written versions of what
+`init-unit --pattern append|prefix|transform` generates, so start with the
+generator and come back to these when you need behaviour it does not cover.
+`pre-merge-commit` takes the same input as `pre-commit`, so the first example
+below serves both.
 
 ### `pre-commit` — block staged files containing a marker
 
@@ -167,7 +194,9 @@ if __name__ == "__main__":
 ### `commit-msg` — append a line to commit messages
 
 `argv[1]` is the commit message file. Leave an empty message empty, so git can
-still abort the commit, and add lines above git's comment block.
+still abort the commit, and add lines above git's comment block. This is what
+`init-unit --pattern append --text "..."` writes; keep reading only if you need
+to change the behaviour, not just the line.
 
 ```toml
 schema = 1
@@ -473,7 +502,10 @@ githook-forge log --unit my-unit            # what ran, and how it exited
 ```
 
 `test` checks exit codes, that a second run changes nothing more, that a
-non-mutating unit changes nothing, and that an empty commit message stays empty.
+non-mutating unit changes nothing, and that an empty commit message stays empty
+for `commit-msg` and for `prepare-commit-msg` — the latter catches hooks that
+fill the empty editor buffer and so break `git commit` aborting on an empty
+message.
 Put your own input in `tests/fixtures/<hook>`. To try a unit without touching your
 real git config, follow the README's manual testing steps.
 
@@ -493,6 +525,7 @@ real git config, follow the README's manual testing steps.
 - [ ] `githook-forge verify` passes
 - [ ] `githook-forge test` passes
 - [ ] profile is `text-transform` unless code is truly needed
+- [ ] started from `init-unit --pattern` if one of the three patterns fits
 - [ ] `mutating` and `continue_on_error` set deliberately
 - [ ] tag, release and manifest version agree
 - [ ] the unit's README says what it changes and why

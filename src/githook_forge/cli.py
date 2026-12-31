@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, conformance, installer, trust
+from . import __version__, conformance, installer, templates, trust
 from .dispatcher import dispatch
 from .execlog import log_event, read_log
 from .gitutil import config_get
@@ -260,7 +260,8 @@ def cmd_test(args) -> int:
 
 
 def cmd_init_unit(args) -> int:
-    for f in conformance.init_unit(Path(args.path), args.profile, args.ci):
+    for f in conformance.init_unit(Path(args.path), args.profile, args.ci,
+                                   hook=args.hook, pattern=args.pattern, text=args.text):
         print(f"wrote {Path(args.path) / f}")
     return 0
 
@@ -372,7 +373,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--trust", action="store_true")
     s = add("init-unit", cmd_init_unit, "create a starter unit")
     s.add_argument("path")
-    s.add_argument("--profile", choices=PROFILES, default="exec")
+    s.add_argument("--profile", choices=PROFILES, default=None,
+                   help="exec or text-transform; --pattern chooses its own")
+    s.add_argument("--hook", default=None,
+                   help="hook type the unit serves (default: the pattern's own)")
+    s.add_argument("--pattern", choices=sorted(templates.PATTERNS), default=None,
+                   help="a ready-made pattern instead of the plain starter")
+    s.add_argument("--text", action="append", default=None, metavar="TEXT",
+                   help="text to add; for --pattern transform use --text OLD=NEW")
     s.add_argument("--ci", action="store_true")
     s = add("sign", cmd_sign, "sign a unit with an SSH key")
     s.add_argument("path")
