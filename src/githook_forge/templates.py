@@ -883,9 +883,11 @@ def _setting_value(pattern: str, text, branch, message):
 
 def _warnings(pattern: str, value) -> tuple:
     """Note a setting that is still empty: the unit would silently do nothing."""
-    if pattern not in SETTINGS or value:
+    if pattern not in SETTINGS:
         return ()
-    return (SETTINGS[pattern],)
+    if isinstance(value, str):
+        return () if value.strip() else (SETTINGS[pattern],)
+    return () if value else (SETTINGS[pattern],)
 
 
 def _entry(pattern: str, hooks: list, hook_list: str, value) -> str:

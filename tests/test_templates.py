@@ -772,3 +772,13 @@ def test_the_note_points_at_the_settings_block(home, capsys):
     assert 'TEXT = ""' in hook_source
     assert "nothing configured yet" in hook_source
     assert "note: TEXT is empty" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("args,setting", [
+    (["--pattern", "block-text", "--hook", "pre-commit", "--text", "   "], "MARKER"),
+    (["--pattern", "notify", "--hook", "post-commit", "--message", " \t "], "MESSAGE"),
+    (["--pattern", "append", "--text", "   "], "TEXT"),
+])
+def test_whitespace_only_setting_is_announced(home, capsys, args, setting):
+    assert cli_main(["init-unit", str(home / "blank"), *args]) == 0
+    assert f"note: {setting} is empty" in capsys.readouterr().err
