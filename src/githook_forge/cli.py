@@ -133,6 +133,13 @@ def cmd_log(args) -> int:
             took = f" {e['duration_ms']}ms" if "duration_ms" in e else ""
             print(f"{e.get('ts','?')}  {e.get('event','?'):<14} hook={e.get('hook','-'):<18} "
                   f"{who:<20} exit={e.get('exit','-')}{took}")
+            if e.get("event") == "diff":
+                print(f"  path: {e.get('path', '-')}")
+                if e.get("binary"):
+                    print(f"  binary changed: {e.get('before_bytes', '?')} -> "
+                          f"{e.get('after_bytes', '?')} bytes")
+                for line in e.get("diff", "").splitlines():
+                    print(f"  {line}")
     return 0
 
 

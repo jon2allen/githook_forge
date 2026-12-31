@@ -265,6 +265,11 @@ def test_diff_debug_shows_changed_lines_inline_and_logs_full_diff(repo, home, mo
     diffs = [e for e in read_log() if e.get("event") == "diff"]
     assert len(diffs) == 1 and diffs[0]["unit"] == "noemoji"
     assert "-subject " in diffs[0]["diff"] and "+subject done" in diffs[0]["diff"]
+    assert cli_main(["log"]) == 0
+    out = capsys.readouterr().out
+    assert f"  path: {msg}" in out
+    for line in diffs[0]["diff"].splitlines():
+        assert f"  {line}" in out
 
 
 def test_transform_honors_attributes_and_protects_unstaged(repo, home):
