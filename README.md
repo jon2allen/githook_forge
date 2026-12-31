@@ -17,6 +17,21 @@ the matching unit.
 - [Git hooks tutorial](docs/githooks-tutorial.md) — what each hook type can
   do, with a lifecycle table and per-hook ideas.
 
+### External references
+
+- [Git hooks reference](https://git-scm.com/docs/githooks) — every hook
+  type, its arguments, and exit codes (the spec this forge implements).
+- [Pro Git: Git Hooks](https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks)
+  — tutorial introduction to hooks.
+- [git-config](https://git-scm.com/docs/git-config) — `core.hooksPath`, the
+  key `setup` sets and `restore` undoes.
+- [gitattributes](https://git-scm.com/docs/gitattributes) — path exemptions
+  such as `docs/** -my-unit`.
+- [git-interpret-trailers](https://git-scm.com/docs/git-interpret-trailers) —
+  trailer syntax (`Co-Authored-By: Name <email>`).
+- [gitleaks](https://github.com/gitleaks/gitleaks) — full secret scanning; a
+  literal-marker unit is only a tripwire by comparison.
+
 ## Quick start
 
 ```bash
