@@ -9,6 +9,7 @@ the forge, then enabled units sorted by (priority, name).
   - exit 0 continues; anything else aborts, unless the unit set continue_on_error
   - GITHOOK_FORGE_CHAIN guards against recursive self-dispatch
 """
+import difflib
 import os
 import stat
 import subprocess
@@ -40,6 +41,52 @@ def _debug(message: str) -> None:
     """Generic trace line, shown when debug is on (config debug on | GITHOOK_FORGE_DEBUG=1)."""
     if Registry().debug():
         print(f"[githook-forge] debug: {message}", file=sys.stderr, flush=True)
+
+
+# --- diff-debug: show what a unit changed ---
+
+_DIFF_INLINE_CAP = 10
+
+
+def _changed_lines(before: str, after: str) -> tuple[list, int]:
+    """Changed lines only, as display strings, plus the total changed-line count."""
+    a, b = before.splitlines(), after.splitlines()
+    sm = difflib.SequenceMatcher(a=a, b=b, autojunk=False)
+    out, total = [], 0
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            continue
+        total += max(i2 - i1, j2 - j1)   # a replaced line counts once, not twice
+        for k in range(i1, i2):
+            out.append(f"L{k + 1} - {a[k]}")
+        for k in range(j1, j2):
+            out.append(f"      + {b[k]}")
+    return out, total
+
+
+def _report_diff(unit: str, hook: str, label: str, before: bytes, after: bytes) -> None:
+    """With diff-debug on: log the full unified diff, print changed lines inline."""
+    if not Registry().diff_debug() or before == after:
+        return
+    b_text, a_text = _decode_text(before), _decode_text(after)
+    if b_text is None or a_text is None:
+        log_event({"event": "diff", "unit": unit, "hook": hook, "path": label,
+                   "binary": True, "before_bytes": len(before), "after_bytes": len(after)})
+        print(f"[githook-forge] diff: {unit} {hook} {label}: binary changed "
+              f"({len(before)} -> {len(after)} bytes)", file=sys.stderr, flush=True)
+        return
+    unified = "".join(difflib.unified_diff(
+        b_text.splitlines(keepends=True), a_text.splitlines(keepends=True),
+        fromfile=f"a/{label}", tofile=f"b/{label}"))
+    log_event({"event": "diff", "unit": unit, "hook": hook, "path": label, "diff": unified})
+    lines, total = _changed_lines(b_text, a_text)
+    print(f"[githook-forge] diff: {unit} {hook} {label}: {total} line(s) changed",
+          file=sys.stderr, flush=True)
+    for line in lines[:_DIFF_INLINE_CAP]:
+        print(f"  {line}", file=sys.stderr, flush=True)
+    if len(lines) > _DIFF_INLINE_CAP:
+        print(f"  ... and {len(lines) - _DIFF_INLINE_CAP} more (full diff in 'githook-forge log')",
+              file=sys.stderr, flush=True)
 
 
 # --- staged files ---
@@ -128,7 +175,7 @@ def _decode_text(data: bytes) -> str | None:
         return None
 
 
-def _transform_files(record: dict) -> int:
+def _transform_files(record: dict, hook: str) -> int:
     name, spec = record["name"], record["transform"]
     engine = Transform(spec)
     limit = spec.get("max_input_bytes", DEFAULT_MAX_INPUT)
@@ -158,13 +205,14 @@ def _transform_files(record: dict) -> int:
             if working is None:
                 blocked.append((path, "its working copy is not UTF-8 text"))
             else:
-                fixes.append((path, engine.apply(working)))
+                fixes.append((path, working, engine.apply(working)))
     # Change nothing unless every file that needs a fix can be fixed safely.
     if not blocked and fixes:
-        for path, text in fixes:
+        for path, before, text in fixes:
+            _report_diff(name, hook, path, before.encode("utf-8"), text.encode("utf-8"))
             Path(path).write_bytes(text.encode("utf-8"))
-        _stage([path for path, _ in fixes])
-        for path, _ in fixes:
+        _stage([path for path, _, _ in fixes])
+        for path, _, _ in fixes:
             staged = _decode_text(git("cat-file", "blob", f":0:{path}").stdout)
             if staged is None or engine.apply(staged) != staged:
                 blocked.append((path, "it could not be fixed automatically"))
@@ -202,7 +250,9 @@ def _transform_message(record: dict, args: list) -> int:
     if not record["mutating"]:
         _say(f"{name}: rejected: the commit message needs changes")
         return 1
-    path.write_bytes((cleaned + tail).encode("utf-8"))
+    new_text = (cleaned + tail).encode("utf-8")
+    _report_diff(name, "commit-msg", str(path), text.encode("utf-8"), new_text)
+    path.write_bytes(new_text)
     _say(f"{name}: cleaned the commit message")
     return 0
 
@@ -235,6 +285,11 @@ def _run_restaging(record: dict, unit_dir: Path, hook: str, stdin_data: bytes, e
     dirty, partial = _dirty(), _partial_commit()
     rc = _run_exec(record, unit_dir, hook, [], stdin_data, env)
     changed = [p for p in paths if _snapshot(p) != before[p]]
+    for path in changed:
+        old = before[path]
+        old_bytes = old[1] if old and old[0] == "file" else b""
+        new_bytes = Path(path).read_bytes() if os.path.lexists(path) else b""
+        _report_diff(record["name"], hook, path, old_bytes, new_bytes)
     unsafe = [p for p in changed if partial or p in dirty]
     for path in unsafe:
         _restore(path, before[path])
@@ -256,12 +311,19 @@ def run_unit(record: dict, unit_dir: Path, hook: str, args: list,
     if record.get("profile") == "text-transform":
         if hook == "commit-msg":
             return _transform_message(record, args)
-        return _transform_files(record)
+        return _transform_files(record, hook)
     if hook in STAGED_HOOKS:
         stdin_data = _encode(_staged())
         if record["mutating"]:
             return _run_restaging(record, unit_dir, hook, stdin_data, env)
         return _run_exec(record, unit_dir, hook, [], stdin_data, env)
+    if hook == "commit-msg" and args:
+        msg = Path(args[0])
+        before = msg.read_bytes() if msg.is_file() and not msg.is_symlink() else None
+        rc = _run_exec(record, unit_dir, hook, args, stdin_data, env)
+        if before is not None and msg.is_file():
+            _report_diff(record["name"], hook, str(msg), before, msg.read_bytes())
+        return rc
     return _run_exec(record, unit_dir, hook, args, stdin_data, env)
 
 

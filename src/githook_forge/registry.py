@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import SCHEMA_VERSION
 from .manifest import DEFAULT_TIMEOUT, KNOWN_HOOKS, Unit
-from .paths import debug_file, fail_closed_file, registry_file, units_dir
+from .paths import debug_file, diff_debug_file, fail_closed_file, registry_file, units_dir
 
 
 class RegistryError(Exception):
@@ -149,6 +149,19 @@ class Registry:
 
     def set_debug(self, value: bool) -> None:
         marker = debug_file()
+        if value:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch()
+        else:
+            marker.unlink(missing_ok=True)
+
+    def diff_debug(self) -> bool:
+        if os.environ.get("GITHOOK_FORGE_DIFF_DEBUG", "").lower() in ("1", "true", "yes", "on"):
+            return True
+        return diff_debug_file().exists()
+
+    def set_diff_debug(self, value: bool) -> None:
+        marker = diff_debug_file()
         if value:
             marker.parent.mkdir(parents=True, exist_ok=True)
             marker.touch()

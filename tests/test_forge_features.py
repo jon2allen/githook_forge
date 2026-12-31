@@ -245,6 +245,28 @@ def test_transform_cleans_commit_and_message(repo, home):
     assert git("log", "-1", "--format=%s").stdout == "subject done\n"
 
 
+def test_diff_debug_shows_changed_lines_inline_and_logs_full_diff(repo, home, monkeypatch, capsys):
+    installer.install(str(transform_unit(home / "u")))
+    monkeypatch.delenv("GITHOOK_FORGE_DIFF_DEBUG", raising=False)
+    msg = repo / "msg.txt"
+    msg.write_text(f"subject {EMOJI}done\n")
+    assert dispatcher.dispatch("commit-msg", [str(msg)]) == 0
+    assert "diff:" not in capsys.readouterr().err          # off by default
+    assert msg.read_text() == "subject done\n"
+
+    monkeypatch.setenv("GITHOOK_FORGE_DIFF_DEBUG", "1")
+    msg.write_text(f"subject {EMOJI}done\n")
+    assert dispatcher.dispatch("commit-msg", [str(msg)]) == 0
+    err = capsys.readouterr().err
+    assert "[githook-forge] diff: noemoji commit-msg" in err
+    assert "1 line(s) changed" in err
+    assert f"L1 - subject {EMOJI}done" in err
+    assert "+ subject done" in err
+    diffs = [e for e in read_log() if e.get("event") == "diff"]
+    assert len(diffs) == 1 and diffs[0]["unit"] == "noemoji"
+    assert "-subject " in diffs[0]["diff"] and "+subject done" in diffs[0]["diff"]
+
+
 def test_transform_honors_attributes_and_protects_unstaged(repo, home):
     installer.install(str(transform_unit(home / "u")))
     (repo / ".gitattributes").write_text("keep -noemoji\n")

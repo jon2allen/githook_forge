@@ -37,6 +37,11 @@ def debug_file() -> Path:
     return githook_forge_home() / "debug"
 
 
+def diff_debug_file() -> Path:
+    """Diff-debug flag, same storage pattern as fail_closed."""
+    return githook_forge_home() / "diff_debug"
+
+
 def allowed_signers_file() -> Path:
     return githook_forge_home() / "trust" / "allowed_signers"
 

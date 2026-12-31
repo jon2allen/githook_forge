@@ -96,6 +96,8 @@ githook-forge test <dir | name> [--trust]
 githook-forge sign <dir> --key <ssh key>
 githook-forge trust <identity> <public key file>
 githook-forge config fail-closed on|off
+githook-forge config debug on|off          # trace every hook/stage/unit start+finish
+githook-forge config diff-debug on|off     # show changed lines inline + full diff in the log
 ```
 
 With no `@ref`, a `github:` install takes the latest release, or the default branch

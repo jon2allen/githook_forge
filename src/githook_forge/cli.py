@@ -275,6 +275,8 @@ def cmd_config(args) -> int:
         reg.set_fail_closed(args.value == "on")
     elif args.setting == "debug":
         reg.set_debug(args.value == "on")
+    elif args.setting == "diff-debug":
+        reg.set_diff_debug(args.value == "on")
     print(f"{args.setting} {args.value}")
     return 0
 
@@ -372,7 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("identity")
     s.add_argument("pubkey")
     s = add("config", cmd_config, "settings")
-    s.add_argument("setting", choices=["fail-closed", "debug"])
+    s.add_argument("setting", choices=["fail-closed", "debug", "diff-debug"])
     s.add_argument("value", choices=["on", "off"])
     s = add("set", cmd_set, "change a unit setting: set <name> priority <N> | set <name> hook=<hook> disable|enable")
     s.add_argument("name")
