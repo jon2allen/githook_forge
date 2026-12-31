@@ -90,9 +90,13 @@ def cmd_list(args) -> int:
     if not units:
         print("no units installed (githook-forge install <path|github:owner/repo|pypi:name>)")
         return 0
+    def hooks_cell(u):
+        off = u.get("disabled_hooks", [])
+        return ",".join(h + ("(off)" if h in off else "") for h in u["hooks"])
+
     _print_table(
         [[u["name"], u["version"], u["state"], u["priority"], u.get("profile", "exec"),
-          "yes" if trust.allowlisted(u["sha256"]) else "no", ",".join(u["hooks"]),
+          "yes" if trust.allowlisted(u["sha256"]) else "no", hooks_cell(u),
           u["source"], u["sha256"][:12]] for u in units],
         ["name", "version", "state", "prio", "profile", "verified", "hooks", "source", "sha256"],
     )
@@ -271,6 +275,44 @@ def cmd_config(args) -> int:
     return 0
 
 
+def cmd_set(args) -> int:
+    reg = Registry()
+    if args.key == "priority":
+        try:
+            value = int(args.value)
+        except ValueError:
+            print(f"priority must be an integer, got {args.value!r}", file=sys.stderr)
+            return 1
+        if reg.set_priority(args.name, value):
+            print(f"{args.name}: priority {value} (lower runs first)")
+            for u in reg.all():
+                print(f"  {u['priority']:>6}  {u['name']}")
+            return 0
+        print(f"no such unit: {args.name}", file=sys.stderr)
+        return 1
+    if args.key.startswith("hook="):
+        hook = args.key[len("hook="):]
+        if args.value not in ("disable", "enable"):
+            print(f"value must be disable|enable, got {args.value!r}", file=sys.stderr)
+            return 1
+        try:
+            ok = reg.set_hook_state(args.name, hook, disabled=(args.value == "disable"))
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        if ok:
+            state = "disabled" if args.value == "disable" else "enabled"
+            print(f"{args.name}: hook {hook} {state}")
+            off = reg.get(args.name).get("disabled_hooks", [])
+            if off:
+                print(f"  hooks off: {', '.join(off)}")
+            return 0
+        print(f"no such unit: {args.name}", file=sys.stderr)
+        return 1
+    print(f"unknown key: {args.key} (use priority or hook=<name>)", file=sys.stderr)
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="githook-forge", description=__doc__)
     p.add_argument("--version", action="version", version=f"githook_forge {__version__}")
@@ -328,6 +370,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("config", cmd_config, "settings")
     s.add_argument("setting", choices=["fail-closed"])
     s.add_argument("value", choices=["on", "off"])
+    s = add("set", cmd_set, "change a unit setting: set <name> priority <N> | set <name> hook=<hook> disable|enable")
+    s.add_argument("name")
+    s.add_argument("key")
+    s.add_argument("value")
     s = add("dispatch", cmd_dispatch)    # internal, called by trampolines
     s.add_argument("hook")
     s.add_argument("args", nargs=argparse.REMAINDER)

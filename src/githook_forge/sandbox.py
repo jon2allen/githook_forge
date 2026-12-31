@@ -38,9 +38,20 @@ def wrap(cmd: list, writable: list) -> list:
         if protect:
             profile += f"(deny file-write* {protect})"
         return ["sandbox-exec", "-p", profile] + cmd
-    if sys.platform.startswith("linux") and shutil.which("unshare"):
-        return ["unshare", "--map-root-user", "--net", "--"] + cmd
-    raise SandboxUnavailable("no sandbox tool on this system (need sandbox-exec or unshare)")
+    if sys.platform.startswith("linux"):
+        if shutil.which("bwrap"):
+            # bubblewrap: read-only root, writable only where the unit may write, no network
+            args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+                    "--tmpfs", "/tmp", "--unshare-net", "--die-with-parent"]
+            for p in writable:
+                if p:
+                    rp = os.path.realpath(str(p))
+                    args += ["--bind", rp, rp]
+            return args + ["--"] + cmd
+        if shutil.which("unshare"):
+            # fallback: blocks the network only, filesystem stays writable
+            return ["unshare", "--map-root-user", "--net", "--"] + cmd
+    raise SandboxUnavailable("no sandbox tool on this system (need sandbox-exec, bwrap or unshare)")
 
 
 def _quote(path: str) -> str:

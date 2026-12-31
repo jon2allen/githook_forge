@@ -92,8 +92,10 @@ splits units into two **profiles**:
 | Install | normal | requires `--trust`; sha256 pinned; optional SSH signature check; static scan flags `subprocess`/`socket`/`eval`/`ctypes` as a review aid only |
 
 Sandbox layers for `exec` (all logged to the JSONL log): no network
-(seccomp/`unshare -n`, `sandbox-exec` on macOS), rlimits (CPU/mem), read-only FS
-except a scratch dir, scrubbed env, wall-clock timeout, unprivileged user.
+macOS: `sandbox-exec` (no network, no writes outside the repo/tmp). Linux: `bwrap`
+(read-only root, writable repo only, no network) when available; fallback
+`unshare --net` blocks the network only, filesystem stays writable. Plus rlimits
+(CPU/mem), scrubbed env, wall-clock timeout, unprivileged user.
 
 **As built:** timeout, CPU limit and a reduced environment always apply. No-network
 (and on macOS, limited writes) is opt-in with `--sandbox`; the Linux form is

@@ -323,7 +323,9 @@ def dispatch(hook: str, args: list, registry: Registry | None = None,
             return rc
 
     # Stage 3: units.
-    units = [r for r in records if r["state"] == "enabled" and hook in r["hooks"]]
+    units = [r for r in records
+             if r["state"] == "enabled" and hook in r["hooks"]
+             and hook not in r.get("disabled_hooks", [])]
     with _at_top(hook in STAGED_HOOKS and bool(units)):
         tree = _index_tree() if hook == "pre-merge-commit" and units else None
         rc = _run_units(reg, units, hook, args, stdin_data, env)

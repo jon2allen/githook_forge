@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from . import SCHEMA_VERSION
-from .manifest import DEFAULT_TIMEOUT, Unit
+from .manifest import DEFAULT_TIMEOUT, KNOWN_HOOKS, Unit
 from .paths import fail_closed_file, registry_file, units_dir
 
 
@@ -98,9 +98,38 @@ class Registry:
         self.save(data)
         return True
 
+    def set_priority(self, name: str, priority: int) -> bool:
+        """Change a unit's chain priority (lower runs first)."""
+        if type(priority) is not int or priority < 0:
+            raise ValueError(f"priority must be a non-negative integer, got {priority!r}")
+        data = self.load()
+        if name not in data["units"]:
+            return False
+        data["units"][name]["priority"] = priority
+        self.save(data)
+        return True
+
+    def set_hook_state(self, name: str, hook: str, disabled: bool) -> bool:
+        """Disable or re-enable a single hook of a unit (unit stays enabled)."""
+        if hook not in KNOWN_HOOKS:
+            raise ValueError(f"unknown hook {hook!r}; known: {', '.join(KNOWN_HOOKS)}")
+        data = self.load()
+        if name not in data["units"]:
+            return False
+        off = list(data["units"][name].get("disabled_hooks", []))
+        if disabled and hook not in off:
+            off.append(hook)
+        elif not disabled and hook in off:
+            off.remove(hook)
+        data["units"][name]["disabled_hooks"] = off
+        self.save(data)
+        return True
+
     def active_for(self, hook: str) -> list:
         """Units serving `hook` and enabled, in chain order (priority, name)."""
-        return [r for r in self.all() if r["state"] == "enabled" and hook in r["hooks"]]
+        return [r for r in self.all()
+                if r["state"] == "enabled" and hook in r["hooks"]
+                and hook not in r.get("disabled_hooks", [])]
 
     def fail_closed(self) -> bool:
         return fail_closed_file().exists()

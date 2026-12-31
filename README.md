@@ -83,7 +83,9 @@ githook-forge install <path | github:owner/repo[@ref] | pypi:name[==version]>
     # --trust  --no-exec  --sandbox  --require-signature
 githook-forge update <name> [--trust | --yes]   # shows the change before applying it
 githook-forge enable|disable|uninstall <name>
-githook-forge list [--json]
+githook-forge set <name> priority <N>                 # lower runs first
+githook-forge set <name> hook=<hook> disable|enable    # per-hook off/on, unit stays enabled
+githook-forge list [--json]                            # disabled hooks shown as name(off)
 githook-forge setup | restore | doctor | hooks-dir
 githook-forge log [-n N] [--hook H] [--unit U] [--since 2h] [--json]
 githook-forge run <hook> [args...]              # manual dispatch

@@ -84,6 +84,42 @@ def test_registry_crud_and_order(home):
     assert reg.remove("b") is False
 
 
+def test_set_hook_state_disables_single_hook(home):
+    reg = Registry()
+    reg.add(Unit(name="u", version="1.0.0",
+                 hooks=["pre-commit", "commit-msg", "pre-merge-commit"], priority=100),
+            "local:/x", "h1")
+    assert [r["name"] for r in reg.active_for("pre-merge-commit")] == ["u"]
+    assert reg.set_hook_state("u", "pre-merge-commit", disabled=True) is True
+    # only that hook is off; the unit stays enabled for the others
+    assert reg.active_for("pre-merge-commit") == []
+    assert [r["name"] for r in reg.active_for("pre-commit")] == ["u"]
+    assert reg.get("u")["state"] == "enabled"
+    assert reg.get("u")["disabled_hooks"] == ["pre-merge-commit"]
+    assert reg.set_hook_state("u", "pre-merge-commit", disabled=False) is True
+    assert [r["name"] for r in reg.active_for("pre-merge-commit")] == ["u"]
+    assert reg.get("u")["disabled_hooks"] == []
+    assert reg.set_hook_state("nope", "pre-commit", True) is False
+    with pytest.raises(ValueError):
+        reg.set_hook_state("u", "not-a-hook", True)
+
+
+def test_cli_set_hook_disable_enable(home, capsys):
+    _register(home, make_unit(home / "u1", name="first",
+                              hooks=("pre-commit", "commit-msg")), "first")
+    assert cli_main(["set", "first", "hook=pre-commit", "disable"]) == 0
+    out = capsys.readouterr().out
+    assert "hook pre-commit disabled" in out
+    reg = Registry()
+    assert reg.active_for("pre-commit") == []
+    assert [r["name"] for r in reg.active_for("commit-msg")] == ["first"]
+    assert cli_main(["set", "first", "hook=pre-commit", "enable"]) == 0
+    assert [r["name"] for r in reg.active_for("pre-commit")] == ["first"]
+    assert cli_main(["set", "first", "hook=bogus", "disable"]) == 1
+    assert cli_main(["set", "first", "hook=pre-commit", "bogus"]) == 1
+    assert cli_main(["set", "ghost", "hook=pre-commit", "disable"]) == 1
+
+
 # --- dispatcher ---
 
 def _register(home, dir_path, name, **kw):
@@ -107,6 +143,24 @@ def test_dispatch_order_and_exit_codes(home, monkeypatch):
     assert calls.read_text().splitlines() == ["one", "two"]
     events = [e for e in read_log() if e.get("event") == "unit"]
     assert [e["unit"] for e in events] == ["first", "second"]
+
+
+def test_dispatch_skips_individually_disabled_hook(home, monkeypatch):
+    calls = home / "calls.txt"
+    _register(home, make_unit(home / "u1", name="first", priority=10,
+                             script=f'#!/bin/sh\necho ran >> "{calls}"\nexit 0\n',
+                             hooks=("pre-commit", "commit-msg")), "first")
+    reg = Registry()
+    reg.set_hook_state("first", "commit-msg", disabled=True)
+    repo = home / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    monkeypatch.chdir(repo)          # pre-commit reads the staged file list
+    monkeypatch.delenv("GITHOOK_FORGE_CHAIN", raising=False)
+    assert dispatcher.dispatch("commit-msg", [], reg) == 0
+    assert not calls.exists()                      # hook off: unit did not run
+    assert dispatcher.dispatch("pre-commit", [], reg) == 0
+    assert calls.read_text().splitlines() == ["ran"]  # other hook still runs
 
 
 def test_dispatch_aborts_on_failure_unless_continue_on_error(home, monkeypatch):
@@ -197,3 +251,19 @@ def test_cli_list_enable_disable(home, capsys):
     capsys.readouterr()
     assert cli_main(["list"]) == 0
     assert "no units" in capsys.readouterr().out
+
+
+def test_set_priority_changes_chain_order(home):
+    from githook_forge.manifest import Unit
+    reg = Registry()
+    reg.add(Unit(name="a", version="1.0.0", hooks=["pre-commit"], priority=100), "local:/a", "h")
+    reg.add(Unit(name="b", version="1.0.0", hooks=["pre-commit"], priority=50), "local:/b", "h")
+    assert [u["name"] for u in reg.all()] == ["b", "a"]
+    assert reg.set_priority("a", 10) is True
+    assert [u["name"] for u in reg.all()] == ["a", "b"]
+    assert reg.set_priority("missing", 5) is False
+    try:
+        reg.set_priority("a", -1)
+        assert False, "negative priority accepted"
+    except ValueError:
+        pass
