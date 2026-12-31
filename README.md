@@ -9,6 +9,14 @@ It works alongside standalone global hooks such as
 [emdash](https://github.com/jon2allen/emdash): they keep running until you install
 the matching unit.
 
+## Docs
+
+- [Installation notes](docs/installation_notes.md) — clean-slate machine
+  prep, version floors, optional nice-to-haves, and a full backout to no
+  git hooks.
+- [Git hooks tutorial](docs/githooks-tutorial.md) — what each hook type can
+  do, with a lifecycle table and per-hook ideas.
+
 ## Quick start
 
 ```bash
