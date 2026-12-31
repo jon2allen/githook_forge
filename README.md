@@ -37,6 +37,13 @@ the matching unit.
 - [gitleaks](https://github.com/gitleaks/gitleaks) - full secret scanning; a
   literal-marker unit is only a tripwire by comparison.
 
+## tui
+
+`githook-forge tui` opens the interactive unit manager: `space` toggles a
+unit, `i` installs, `l` shows logs, `q` quits.
+
+![githook-forge tui unit list](docs/tui.png)
+
 ## Quick start
 
 ```bash
