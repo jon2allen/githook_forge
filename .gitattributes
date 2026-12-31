@@ -1,0 +1,3 @@
+# Documentation holds literal em dashes in prose
+SKILLS.md -emdash
+docs/** -emdash

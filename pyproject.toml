@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "githook-forge"
+version = "0.1.0"
+description = "General git hook manager: install/register/enable/disable units, chained dispatch, execution logs, TUI, remote installs"
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "MIT" }
+
+[project.scripts]
+githook-forge = "githook_forge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
