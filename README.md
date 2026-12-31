@@ -8,6 +8,10 @@ summaries, and notifications - across all nine hook types, in `exec` or no-code
 `text-transform` profiles (full list in [SKILLS.md](SKILLS.md)). Python 3.11+,
 standard library only. MIT licensed.
 
+New to client-side git hooks, or never used them before? This repo is for you -
+start with the [Git hooks tutorial](docs/githooks-tutorial.md), then the
+[Quick start](#quick-start) below.
+
 It works alongside standalone global hooks such as
 [emoji](https://github.com/jon2allen/emoji) and
 [emdash](https://github.com/jon2allen/emdash): they keep running until you install
