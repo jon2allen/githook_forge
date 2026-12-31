@@ -11,27 +11,27 @@ the matching unit.
 
 ## Docs
 
-- [SKILLS.md](SKILLS.md) — the unit authoring guide: manifest schema v1,
+- [SKILLS.md](SKILLS.md) - the unit authoring guide: manifest schema v1,
   profiles, patterns, and chaining.
-- [Installation notes](docs/installation_notes.md) — clean-slate machine
+- [Installation notes](docs/installation_notes.md) - clean-slate machine
   prep, version floors, optional nice-to-haves, and a full backout to no
   git hooks.
-- [Git hooks tutorial](docs/githooks-tutorial.md) — what each hook type can
+- [Git hooks tutorial](docs/githooks-tutorial.md) - what each hook type can
   do, with a lifecycle table and per-hook ideas.
 
 ### External references
 
-- [Git hooks reference](https://git-scm.com/docs/githooks) — every hook
+- [Git hooks reference](https://git-scm.com/docs/githooks) - every hook
   type, its arguments, and exit codes (the spec this forge implements).
 - [Pro Git: Git Hooks](https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks)
-  — tutorial introduction to hooks.
-- [git-config](https://git-scm.com/docs/git-config) — `core.hooksPath`, the
+  - tutorial introduction to hooks.
+- [git-config](https://git-scm.com/docs/git-config) - `core.hooksPath`, the
   key `setup` sets and `restore` undoes.
-- [gitattributes](https://git-scm.com/docs/gitattributes) — path exemptions
+- [gitattributes](https://git-scm.com/docs/gitattributes) - path exemptions
   such as `docs/** -my-unit`.
-- [git-interpret-trailers](https://git-scm.com/docs/git-interpret-trailers) —
+- [git-interpret-trailers](https://git-scm.com/docs/git-interpret-trailers) -
   trailer syntax (`Co-Authored-By: Name <email>`).
-- [gitleaks](https://github.com/gitleaks/gitleaks) — full secret scanning; a
+- [gitleaks](https://github.com/gitleaks/gitleaks) - full secret scanning; a
   literal-marker unit is only a tripwire by comparison.
 
 ## Quick start
@@ -228,3 +228,4 @@ snapshot has none, run `git config --global --unset core.hooksPath` instead):
 ```bash
 git config --global core.hooksPath "$(sed -n 's/^core\.hookspath=//p' "$SNAP/config")"
 ```
+

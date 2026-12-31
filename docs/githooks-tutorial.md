@@ -261,3 +261,4 @@ management easier, leaving audit markers, and a few novel ideas.
 
 To build and install any of these as a `githook-forge` unit, see
 [SKILLS.md](../SKILLS.md).
+
