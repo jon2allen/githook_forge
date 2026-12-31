@@ -1,0 +1,24 @@
+### t-prefix guard logic (source excerpt for the writeup)
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("usage: hook.py <commit-msg-file>", file=sys.stderr)
+        return 2
+    if not TEXT:
+        return 0                         # nothing configured yet
+    if SOURCES and HOOK != "commit-msg":
+        source = sys.argv[2] if len(sys.argv) > 2 else ""
+        if source not in SOURCES:
+            return 0                     # not a source this hook touches
+    path = Path(sys.argv[1])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return 0                         # not UTF-8 text: leave it alone
+    if not message_end(text.splitlines()):
+        return 0                         # no message yet: let git abort it
+    if text.startswith(TEXT):
+        return 0                         # already prefixed
+    path.write_text(TEXT + text, encoding="utf-8")
+    return 0
+

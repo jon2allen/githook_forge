@@ -18,6 +18,9 @@ the matching unit.
   git hooks.
 - [Git hooks tutorial](docs/githooks-tutorial.md) - what each hook type can
   do, with a lifecycle table and per-hook ideas.
+- [Hook test writeup](docs/hook-tests.md) - novel tests of every hook
+  type, with raw proof logs in
+  [docs/hook-test-proofs/](docs/hook-test-proofs/).
 
 ### External references
 
@@ -163,6 +166,37 @@ if the repository has none.
   `config fail-closed on` blocks instead.
 
 None of this makes untrusted code safe. Read a unit before you trust it.
+
+## Known behaviors and bypass matrix
+
+Verified live in a test repo; full writeup and raw proof logs:
+[docs/hook-tests.md](docs/hook-tests.md) and
+[docs/hook-test-proofs/](docs/hook-test-proofs/).
+
+### What `--no-verify` bypasses
+
+| Operation | Hook | Bypassed by `--no-verify`? |
+|-----------|------|----------------------------|
+| `git commit` | `pre-commit` | Yes |
+| `git commit` | `commit-msg` | Yes |
+| `git commit` | `prepare-commit-msg` | **No** - it always runs |
+| `git push` | `pre-push` | Yes |
+
+### Merge and rebase corollaries
+
+- A mutating `pre-merge-commit` unit stops an automatic merge: git leaves
+  the fix out of the merge commit, so the merge halts with the fix staged
+  and `git commit` finishes it (see "What runs, and in what order").
+- Finishing a stopped merge with `git commit` does **not** fire
+  `post-merge`; that hook only runs when `git merge` itself completes.
+- `post-checkout` also fires during `git rebase`; notify-style units
+  should guard on context if that matters.
+
+### Client-side hooks are convenience, not enforcement
+
+Every client-side hook, including branch-protection units, can be bypassed
+by anyone with local access (`--no-verify` or config edits). Use
+server-side hooks for real policy enforcement.
 
 ## Tests
 

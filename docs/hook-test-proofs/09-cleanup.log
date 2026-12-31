@@ -1,0 +1,22 @@
+### CLEANUP: remove test units and local remote
+uninstalled t-prefix
+uninstalled t-protect-main
+uninstalled t-no-rebase-main
+uninstalled t-summary
+uninstalled t-notify
+--- final unit list (expect original four) ---
+name                  version  state     prio  profile  verified  hooks                                   source                                       sha256      
+--------------------  -------  --------  ----  -------  --------  --------------------------------------  -------------------------------------------  ------------
+emdash                1.1.0    enabled   90    exec     no        pre-commit,pre-merge-commit,commit-msg  /home/jon3allen/github/emdash                0a924f9ee583
+block-openrouter-key  0.2.0    enabled   100   exec     no        pre-commit                              /home/jon3allen/github/block-openrouter-key  405aae9f0878
+no-vibe-tags          1.0.0    enabled   110   exec     no        commit-msg                              /home/jon3allen/github/no-vibe-tags          61ca77e8ded8
+created-by            0.1.0    disabled  120   exec     no        commit-msg                              /home/jon3allen/github/created-by            ec05867448b2
+--- remotes (empty above = none) ---
+--- branches left as test junk ---
+  feature/clean 08fd98d [T2] clean file commit
+  feature/dash  2914657 [T2] add dash file raw
+* main          d3e16b5 merge clean branch
+  topic         d3e16b5 merge clean branch
+--- status ---
+?? proof/
+?? test-units/

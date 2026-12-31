@@ -1,0 +1,18 @@
+### TEST 4b: normal uninterrupted merge — contrast for post-merge notify
+HOOK-TEST notify
+08fd98d [T2] clean file commit
+ 1 file changed, 1 insertion(+)
+HOOK-TEST notify
+--- merge --no-ff feature/clean (no dashes, emdash should not stop it) ---
+Merge made by the 'ort' strategy.
+ clean.txt | 1 +
+ topic.txt | 1 +
+ 2 files changed, 2 insertions(+)
+ create mode 100644 clean.txt
+ create mode 100644 topic.txt
+HOOK-TEST notify
+merge exit=0
+--- log ---
+d3e16b5 merge clean branch
+08fd98d [T2] clean file commit
+a41887b [T2] topic work commit

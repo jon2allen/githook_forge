@@ -1,0 +1,82 @@
+### SETUP: purpose-built test units (inside test2/test-units) + local bare remote
+wrote /home/jon3allen/github/test2/test-units/t-prefix/githook_forge.toml
+wrote /home/jon3allen/github/test2/test-units/t-prefix/hook.py
+wrote /home/jon3allen/github/test2/test-units/t-protect-main/githook_forge.toml
+wrote /home/jon3allen/github/test2/test-units/t-protect-main/hook.py
+wrote /home/jon3allen/github/test2/test-units/t-no-rebase-main/githook_forge.toml
+wrote /home/jon3allen/github/test2/test-units/t-no-rebase-main/hook.py
+wrote /home/jon3allen/github/test2/test-units/t-summary/githook_forge.toml
+wrote /home/jon3allen/github/test2/test-units/t-summary/hook.py
+wrote /home/jon3allen/github/test2/test-units/t-notify/githook_forge.toml
+wrote /home/jon3allen/github/test2/test-units/t-notify/hook.py
+
+--- generated t-prefix settings + guard sources (determines test expectations) ---
+5:Input: argv[1] is the commit message file.; argv[2] is the source
+15:TEXT = "[T2] "
+16:SOURCES = ("message", "commit")
+19:# SOURCES narrows a prepare-commit-msg run to some sources (argv[2]).
+20:# The empty editor buffer arrives with no source argument, so it is never
+47:    if SOURCES and HOOK != "commit-msg":
+48:        source = sys.argv[2] if len(sys.argv) > 2 else ""
+49:        if source not in SOURCES:
+
+--- verify + conformance-test + install each ---
+== t-prefix ==
+ok: t-prefix 0.1.0 (profile=exec, hooks=prepare-commit-msg)
+ok   prepare-commit-msg
+ok   prepare-commit-msg, empty message
+installed t-prefix 0.1.0 (state=enabled, source=/home/jon3allen/github/test2/test-units/t-prefix)
+hooks: prepare-commit-msg  priority: 100
+== t-protect-main ==
+ok: t-protect-main 0.1.0 (profile=exec, hooks=pre-push)
+ok   pre-push
+installed t-protect-main 0.1.0 (state=enabled, source=/home/jon3allen/github/test2/test-units/t-protect-main)
+hooks: pre-push  priority: 100
+== t-no-rebase-main ==
+ok: t-no-rebase-main 0.1.0 (profile=exec, hooks=pre-rebase)
+blocked: rebasing main is not allowed. Protected branches: main.
+blocked: rebasing main is not allowed. Protected branches: main.
+ok   pre-rebase
+installed t-no-rebase-main 0.1.0 (state=enabled, source=/home/jon3allen/github/test2/test-units/t-no-rebase-main)
+hooks: pre-rebase  priority: 100
+== t-summary ==
+ok: t-summary 0.1.0 (profile=exec, hooks=post-commit)
+e380348 initial
+e380348 initial
+ok   post-commit
+installed t-summary 0.1.0 (state=enabled, source=/home/jon3allen/github/test2/test-units/t-summary)
+hooks: post-commit  priority: 100
+== t-notify ==
+ok: t-notify 0.1.0 (profile=exec, hooks=post-checkout, post-merge)
+HOOK-TEST notify
+HOOK-TEST notify
+HOOK-TEST notify
+HOOK-TEST notify
+ok   post-checkout
+ok   post-merge
+installed t-notify 0.1.0 (state=enabled, source=/home/jon3allen/github/test2/test-units/t-notify)
+hooks: post-checkout, post-merge  priority: 100
+
+--- local bare remote (no network, no GitHub) ---
+origin	/tmp/t2-remote.git (fetch)
+origin	/tmp/t2-remote.git (push)
+
+--- unit list ---
+name                  version  state     prio  profile  verified  hooks                                   source                                                    sha256      
+--------------------  -------  --------  ----  -------  --------  --------------------------------------  --------------------------------------------------------  ------------
+emdash                1.1.0    enabled   90    exec     no        pre-commit,pre-merge-commit,commit-msg  /home/jon3allen/github/emdash                             0a924f9ee583
+block-openrouter-key  0.2.0    enabled   100   exec     no        pre-commit                              /home/jon3allen/github/block-openrouter-key               405aae9f0878
+t-no-rebase-main      0.1.0    enabled   100   exec     no        pre-rebase                              /home/jon3allen/github/test2/test-units/t-no-rebase-main  b877f565c2f0
+t-notify              0.1.0    enabled   100   exec     no        post-checkout,post-merge                /home/jon3allen/github/test2/test-units/t-notify          6967f5e92f4a
+t-prefix              0.1.0    enabled   100   exec     no        prepare-commit-msg                      /home/jon3allen/github/test2/test-units/t-prefix          6de152eb083f
+t-protect-main        0.1.0    enabled   100   exec     no        pre-push                                /home/jon3allen/github/test2/test-units/t-protect-main    3bba2823cf9f
+t-summary             0.1.0    enabled   100   exec     no        post-commit                             /home/jon3allen/github/test2/test-units/t-summary         60e414d28557
+no-vibe-tags          1.0.0    enabled   110   exec     no        commit-msg                              /home/jon3allen/github/no-vibe-tags                       61ca77e8ded8
+created-by            0.1.0    disabled  120   exec     no        commit-msg                              /home/jon3allen/github/created-by                         ec05867448b2
+
+--- repo state ---
+?? proof/
+?? test-units/
+5fad789 Disable check: created-by off
+d2d6af9 README rewrite sync check
+d1f4093 Name reference only, no key value

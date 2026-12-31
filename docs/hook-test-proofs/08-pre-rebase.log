@@ -1,0 +1,25 @@
+
+### TEST 8: pre-rebase block-branch (protect main from being rebased)
+--- 8a: on main, rebase onto topic (expect BLOCKED) ---
+HOOK-TEST notify
+blocked: rebasing main is not allowed. Protected branches: main.
+[githook-forge] unit t-no-rebase-main blocked pre-rebase (exit 1).
+fatal: The pre-rebase hook refused to rebase.
+exit=128
+--- 8b: on topic, rebase onto main (expect ALLOWED — real rebase) ---
+HOOK-TEST notify
+HOOK-TEST notify
+                                                                                Successfully rebased and updated refs/heads/topic.
+exit=0
+--- log ---
+d3e16b5 merge clean branch
+08fd98d [T2] clean file commit
+a41887b [T2] topic work commit
+7ec73aa merge dash branch
+2914657 [T2] add dash file raw
+HOOK-TEST notify
+--- branches ---
+  feature/clean 08fd98d [T2] clean file commit
+  feature/dash  2914657 [T2] add dash file raw
+* main          d3e16b5 merge clean branch
+  topic         d3e16b5 merge clean branch

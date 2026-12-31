@@ -1,0 +1,46 @@
+
+### TEST 4: pre-merge-commit (emdash) + post-merge notify + merge-source guard
+HOOK-TEST notify
+checkout -b exit=0
+2914657 [T2] add dash file raw
+ 1 file changed, 1 insertion(+)
+branch commit exit=0
+--- dash.txt on branch (raw em dash preserved via --no-verify) ---
+alpha—beta gamma
+--- branch commit message ---
+[T2] add dash file raw
+
+HOOK-TEST notify
+checkout main exit=0
+--- merge --no-ff feature/dash ---
+
+====================================================================================================
+DASH DETECTION & FIX SUMMARY
+====================================================================================================
+Category                  Count    Character    Unicode Format  Escape Sequence    Prints As   
+----------------------------------------------------------------------------------------------------
+EM_DASH                   1        —            U+2014          \u2014             '—'         
+====================================================================================================
+Total dash variants detected: 1
+Total dashes successfully replaced with regular '-' (U+002D): 1
+[githook-forge] files were fixed and staged, but git leaves such changes out of an automatic merge commit. Run 'git commit' to finish the merge.
+Not committing merge; use 'git commit' to complete the merge.
+merge exit=1
+--- status after merge attempt ---
+A  dash.txt
+?? proof/
+?? test-units/
+--- dash.txt working tree after merge attempt ---
+alpha-beta gamma
+--- finish merge if it stopped ---
+7ec73aa merge dash branch
+
+ 1 file changed, 1 insertion(+)
+finish exit=0
+--- log ---
+7ec73aa merge dash branch
+2914657 [T2] add dash file raw
+aae0ecf [T2] raw—bypass
+9a0bcfd [T2] prefix guard
+--- dash.txt as stored in HEAD ---
+alpha-beta gamma

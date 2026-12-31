@@ -1,0 +1,9 @@
+
+### TEST 6: post-commit summary — hook output appears after the commit lands
+HOOK-TEST notify
+a41887b [T2] topic work commit
+ 1 file changed, 1 insertion(+)
+commit exit=0
+--- log ---
+a41887b [T2] topic work commit
+7ec73aa merge dash branch

@@ -1,0 +1,13 @@
+
+### TEST 2: prepare-commit-msg prefix guard — -m source vs -C reuse source
+    generated SOURCES = ("message", "commit") — both should prefix; merge/editor should not
+cff6424 [T2] prefix guard
+commit -m exit=0
+--- stored after -m ---
+[T2] prefix guard
+
+9a0bcfd [T2] prefix guard
+commit -C HEAD exit=0
+--- stored after -C HEAD (message reuse, source=commit) ---
+[T2] prefix guard
+

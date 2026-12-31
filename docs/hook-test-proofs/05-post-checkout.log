@@ -1,0 +1,10 @@
+
+### TEST 5: post-checkout notify — branch switch vs file checkout
+HOOK-TEST notify
+branch switch exit=0 (notify prints above if fired)
+--- file checkout: modify then restore (flag=0) ---
+file checkout exit=0 (notify should NOT print)
+?? proof/
+?? test-units/
+HOOK-TEST notify
+switch back to main exit=0

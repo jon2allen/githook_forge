@@ -1,0 +1,23 @@
+
+### TEST 7: pre-push protect-main against a LOCAL bare remote (no network)
+--- 7a: push main (expect BLOCKED) ---
+blocked: refusing to push to main (update) on origin. Protected branches: main.
+[githook-forge] unit t-protect-main blocked pre-push (exit 1).
+error: failed to push some refs to '/tmp/t2-remote.git'
+exit=1
+--- 7b: push topic (expect ALLOWED) ---
+To /tmp/t2-remote.git
+ * [new branch]      topic -> topic
+exit=0
+--- 7c: push main --no-verify (expect ALLOWED — pre-push bypassed) ---
+To /tmp/t2-remote.git
+ * [new branch]      main -> main
+exit=0
+--- 7d: delete remote main (expect BLOCKED — delete protection) ---
+blocked: refusing to push to main (delete) on origin. Protected branches: main.
+[githook-forge] unit t-protect-main blocked pre-push (exit 1).
+error: failed to push some refs to '/tmp/t2-remote.git'
+exit=1
+--- remote refs after all four ---
+d3e16b55bf2c65252d63442a17330446a0141189	refs/heads/main
+a41887b89002199bf2ba3e275ef5fb8db16e91c4	refs/heads/topic

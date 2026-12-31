@@ -93,6 +93,12 @@ the pattern picks it (`transform` is the only no-code pattern). Coverage:
 | `commit-summary` | `post-commit` | none |
 | `notify` | `post-commit`, `post-merge`, `post-checkout` | `--message` |
 
+Generated `prefix` units guard on the message source: they prefix
+`message` (`-m`/`-F`) and `commit` (reuse/amend) sources, skip editor,
+merge, and template sources, and do nothing when the message already
+starts with the prefix text (idempotent). Verified in
+[docs/hook-tests.md](docs/hook-tests.md).
+
 Anything else stays hand-written.
 
 `github:` without `@ref` takes the latest release, or the default branch if there is
