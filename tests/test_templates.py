@@ -417,9 +417,10 @@ def test_transform_keeps_text_it_does_not_match(home):
 
 # --- Phase 2: blockers and post-hooks ---
 
-def run_hook(folder: Path, *args, stdin: str = "") -> subprocess.CompletedProcess:
+def run_hook(folder: Path, *args, stdin: str = "", env=None) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(folder / "hook.py"), *map(str, args)],
-                          input=stdin, capture_output=True, text=True)
+                          input=stdin, capture_output=True, text=True,
+                          env=dict(os.environ, **(env or {})))
 
 
 def staged(*paths: str) -> str:
@@ -574,3 +575,152 @@ def test_installed_block_branch_stops_a_real_push(home, repo, tmp_path):
     subprocess.run(["git", "commit", "-q", "-m", "on a branch"], check=True)
     allowed = subprocess.run(["git", "push", "origin", "feature"], capture_output=True, text=True)
     assert allowed.returncode == 0, allowed.stderr
+
+
+# --- Phase 3: one unit, several hooks ---
+
+def test_one_unit_can_serve_both_message_hooks(home):
+    folder = generate(home / "signature", "--pattern", "append",
+                      "--hook", "commit-msg", "--hook", "prepare-commit-msg",
+                      "--text", "Signed")
+    unit = load_and_validate(folder)
+    assert unit.hooks == ["commit-msg", "prepare-commit-msg"]
+    assert cli_main(["verify", str(folder)]) == 0
+    assert cli_main(["test", str(folder), "--trust"]) == 0
+
+
+def test_repeated_hooks_are_deduplicated(home):
+    folder = generate(home / "twice", "--pattern", "append",
+                      "--hook", "commit-msg", "--hook", "commit-msg")
+    assert load_and_validate(folder).hooks == ["commit-msg"]
+
+
+def test_multi_hook_append_signs_a_commit_once(home, repo):
+    folder = generate(home / "signature", "--pattern", "append",
+                      "--hook", "commit-msg", "--hook", "prepare-commit-msg",
+                      "--text", "Signed")
+    installer.install(str(folder), trust=True)
+    (repo / "m.txt").write_text("m\n", encoding="utf-8")
+    subprocess.run(["git", "add", "m.txt"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "only once"], check=True)
+    assert log_body() == "only once\n\nSigned\n\n"
+
+
+def test_multi_hook_prefix_does_not_double_up(home, repo):
+    folder = generate(home / "ticket", "--pattern", "prefix",
+                      "--hook", "commit-msg", "--hook", "prepare-commit-msg",
+                      "--text", "[ABC-1] ")
+    installer.install(str(folder), trust=True)
+    (repo / "n.txt").write_text("n\n", encoding="utf-8")
+    subprocess.run(["git", "add", "n.txt"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "subject"], check=True)
+    assert log_body() == "[ABC-1] subject\n\n"
+
+
+def test_multi_hook_prefix_skips_the_empty_editor_buffer(home, repo, tmp_path):
+    folder = generate(home / "ticket", "--pattern", "prefix",
+                      "--hook", "commit-msg", "--hook", "prepare-commit-msg",
+                      "--text", "[ABC-1] ")
+    installer.install(str(folder), trust=True)
+    editor = tmp_path / "saw.sh"
+    editor.write_text('#!/bin/sh\nprintf "editor subject\\n\\n" > "$1"\n', encoding="utf-8")
+    editor.chmod(0o755)
+    (repo / "o.txt").write_text("o\n", encoding="utf-8")
+    subprocess.run(["git", "add", "o.txt"], check=True)
+    commit_with_editor(repo, editor, "-v")
+    # prepare-commit-msg skipped the empty buffer, commit-msg then prefixed the result
+    assert log_body() == "[ABC-1] editor subject\n\n"
+
+
+def test_multi_hook_block_text_checks_both_inputs(home, repo):
+    folder = generate(home / "no-marker", "--pattern", "block-text",
+                      "--hook", "pre-commit", "--hook", "commit-msg",
+                      "--text", "DO NOT COMMIT")
+    assert load_and_validate(folder).hooks == ["pre-commit", "commit-msg"]
+    assert cli_main(["test", str(folder), "--trust"]) == 0
+
+    (repo / "p.txt").write_text("DO NOT COMMIT\n", encoding="utf-8")
+    subprocess.run(["git", "add", "p.txt"], check=True)
+    staged_hit = run_hook(folder, stdin=staged("p.txt"),
+                          env={"GITHOOK_FORGE_HOOK": "pre-commit"})
+    assert staged_hit.returncode == 1
+
+    clean = message(folder / "clean", "nothing to see\n")
+    assert run_hook(folder, clean, env={"GITHOOK_FORGE_HOOK": "commit-msg"}).returncode == 0
+    bad = message(folder / "bad", "DO NOT COMMIT here\n")
+    hit = run_hook(folder, bad, env={"GITHOOK_FORGE_HOOK": "commit-msg"})
+    assert (hit.returncode, "the message contains" in hit.stderr) == (1, True)
+
+
+def test_multi_hook_block_branch_covers_both_hooks(home, repo):
+    folder = generate(home / "protect", "--pattern", "block-branch",
+                      "--hook", "pre-push", "--hook", "pre-rebase",
+                      "--branch", "main")
+    assert load_and_validate(folder).hooks == ["pre-push", "pre-rebase"]
+    assert cli_main(["test", str(folder), "--trust"]) == 0
+
+    sha, zero = "a" * 40, "0" * 40
+    refs = f"refs/heads/main {sha} refs/heads/main {sha}\n"
+    push = run_hook(folder, "origin", "url", stdin=refs,
+                    env={"GITHOOK_FORGE_HOOK": "pre-push"})
+    assert (push.returncode, "refusing to push" in push.stderr) == (1, True)
+    deleting = f"(delete) {zero} refs/heads/main {sha}\n"
+    delete = run_hook(folder, "origin", "url", stdin=deleting,
+                      env={"GITHOOK_FORGE_HOOK": "pre-push"})
+    assert (delete.returncode, "delete" in delete.stderr) == (1, True)
+
+    rebase = run_hook(folder, "main", env={"GITHOOK_FORGE_HOOK": "pre-rebase"})
+    assert rebase.returncode == 1
+    assert run_hook(folder, "main", "feature",
+                    env={"GITHOOK_FORGE_HOOK": "pre-rebase"}).returncode == 0
+
+
+def test_multi_hook_transform_is_just_a_manifest(home):
+    folder = generate(home / "cleaner", "--pattern", "transform",
+                      "--hook", "pre-commit", "--hook", "commit-msg",
+                      "--text", "WIP=draft")
+    unit = load_and_validate(folder)
+    assert (unit.profile, unit.hooks) == ("text-transform", ["pre-commit", "commit-msg"])
+    assert not (folder / "hook.py").exists()
+    assert cli_main(["test", str(folder)]) == 0
+
+
+def test_an_unsupported_hook_names_the_supported_ones(home, capsys):
+    assert cli_main(["init-unit", str(home / "bad"), "--pattern", "notify",
+                     "--hook", "post-commit", "--hook", "pre-push"]) == 1
+    message = capsys.readouterr().err
+    assert "not supported for pre-push" in message
+    assert "Supported hooks: post-commit, post-merge, post-checkout" in message
+    assert not (home / "bad").exists()
+
+
+# --- Phase 3: presets ---
+
+@pytest.mark.parametrize("preset", sorted(templates.PRESETS))
+def test_presets_generate_a_valid_unit(home, preset):
+    folder = generate(home / preset, "--preset", preset)
+    unit = load_and_validate(folder)
+    assert unit.hooks == templates.PRESETS[preset]["hooks"]
+    assert cli_main(["verify", str(folder)]) == 0
+    assert cli_main(["test", str(folder), "--trust"]) == 0
+
+
+def test_preset_can_be_tuned_with_its_option(home):
+    folder = generate(home / "signature", "--preset", "append-signature",
+                      "--text", "Crafted by Someone Else")
+    assert 'TEXT = "Crafted by Someone Else"' in (folder / "hook.py").read_text()
+
+
+def test_preset_and_pattern_are_mutually_exclusive(home, capsys):
+    assert cli_main(["init-unit", str(home / "bad"), "--preset", "no-wip",
+                     "--pattern", "block-text"]) == 1
+    assert "already fixes --pattern" in capsys.readouterr().err
+
+
+def test_append_signature_preset_signs_a_real_commit(home, repo):
+    folder = generate(home / "signature", "--preset", "append-signature")
+    installer.install(str(folder), trust=True)
+    (repo / "q.txt").write_text("q\n", encoding="utf-8")
+    subprocess.run(["git", "add", "q.txt"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "preset commit"], check=True)
+    assert log_body() == "preset commit\n\nCrafted by Jon Allen\n\n"

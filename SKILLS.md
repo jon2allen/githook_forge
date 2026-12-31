@@ -58,6 +58,24 @@ githook-forge init-unit notice --pattern notify --hook post-checkout \
     --message "switched branches - rerun your setup"
 ```
 
+Repeat `--hook` to serve several hooks from one unit; the generated entry reads
+`GITHOOK_FORGE_HOOK` (set by the dispatcher) to tell them apart:
+
+```bash
+# Sign both message hooks with one unit.
+githook-forge init-unit signature --pattern append \
+    --hook commit-msg --hook prepare-commit-msg --text "Crafted by Jon Allen"
+
+# Block the same marker in staged files and in the message.
+githook-forge init-unit guard --pattern block-text \
+    --hook pre-commit --hook commit-msg --text "DO NOT COMMIT"
+```
+
+Four presets fill in a whole pattern: `append-signature`, `no-wip`, `protect-main`
+and `commit-summary`, for example `githook-forge init-unit signature --preset
+append-signature`. Any option the preset accepts can still be passed, and
+`--preset` cannot be combined with `--pattern`/`--hook`/`--profile`.
+
 `--hook` defaults to the pattern's own hook, and `--profile` is not needed because
 the pattern picks it (`transform` is the only no-code pattern). Coverage:
 

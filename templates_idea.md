@@ -32,9 +32,14 @@ the behaviour.
 
 Choices the code settled, which this document now assumes:
 
-- `--hook` defaults to `commit-msg` for every pattern. `--hook` without
-  `--pattern`, an unsupported hook, and a contradictory `--profile` each fail with
-  a message that names what is supported, before anything is written.
+- `--hook` defaults to `commit-msg` for every pattern, and repeating it serves several
+  hooks from one unit: the entry reads `GITHOOK_FORGE_HOOK` to know which hook it is
+  running as. `--hook` without `--pattern`/`--preset`, an unsupported hook, and a
+  contradictory `--profile` each fail with a message that names what is supported,
+  before anything is written.
+- `--preset` fills in a whole pattern: `append-signature`, `no-wip`, `protect-main`,
+  `commit-summary`. Options the preset accepts can still be overridden, and
+  `--preset` cannot be combined with `--pattern`, `--hook` or `--profile`.
 - `--text` must not be empty. It is accepted once (multiline included) for
   `append`/`prefix`, and repeated as `OLD=NEW` for `transform`.
 - Omitting `--text` leaves `TEXT = ""` and the unit does nothing, so a scaffold can
@@ -113,7 +118,7 @@ should become a walkthrough of `init-unit signature --pattern append --text
 ## Proposed command line
 
 ```bash
-githook-forge init-unit NAME --pattern PATTERN [--hook HOOK] [--text TEXT]...
+githook-forge init-unit NAME --pattern PATTERN [--hook HOOK]... [--preset PRESET] [--text TEXT]...
 ```
 
 `--hook` defaults to `commit-msg`, `--profile` is inferred from the pattern, and an
@@ -562,13 +567,15 @@ Cheap work that must land first, because everything else is measured against it:
 - Reuse the pre-commit patterns for `pre-merge-commit` with merge-specific
   comments.
 
-### Phase 3: Composition and optional no-code operations
+### Phase 3: Composition and optional no-code operations - done for the first two
 
-- Add repeated `--hook` support in the generator. The dispatcher already runs a
-  multi-hook unit once per hook with `GITHOOK_FORGE_HOOK` set, so this is a CLI and
-  template change, not a runtime one.
-- Evaluate stable presets.
-- Evaluate a declarative TOML pipeline without breaking existing schema-v1 units.
+- Repeated `--hook` in the generator: done. One unit can serve both message hooks,
+  both blocking inputs or both branch hooks; the generated entry dispatches on
+  `GITHOOK_FORGE_HOOK`, which the dispatcher already sets.
+- Stable presets: done, four of them, listed above. `emoji` is deliberately not
+  one: it needs `strip_ranges`, and the `transform` pattern is literal replacement
+  only.
+- A declarative TOML pipeline: evaluated below, not implemented.
 
 ## Testing plan
 
@@ -594,6 +601,11 @@ repository's suite.
 - Post-hook templates exit `0` with missing or unexpected arguments. **done**
 - Conformance tests through the existing `githook-forge test` framework for all
   nine hook types. **done: the patterns reach all nine**
+- Multi-hook units: manifest hook lists, de-duplication, one action per commit
+  (no double trailer or prefix), and the runtime split between staged input and
+  the message file. **done**
+- Presets: each one generates a unit that passes `verify`/`test`, options can
+  override the preset, and `--preset`/`--pattern` conflict. **done**
 
 ## Settled while coding
 
@@ -626,8 +638,7 @@ These were open questions in the first draft. The answers are what the code does
 
 ## Still open
 
-- Phase 3: repeated `--hook` in the generator, presets, and a declarative operation
-  pipeline.
+- The declarative pipeline, if a real need for ordered operations appears.
 - Whether `test` should assert that the configured text actually appears, not just
   that the run is idempotent and leaves empty messages empty. Post-hook output is
   currently shown while `test` runs, which is useful but untidy.
@@ -636,6 +647,44 @@ These were open questions in the first draft. The answers are what the code does
   silently does nothing.
 - Whether a blocker should offer "warn only" as an option, since a generated
   `block-branch` on `pre-push` is a hard refusal on day one.
+
+## Declarative pipeline: evaluation, not implemented
+
+Option 3 would let `text-transform` run ordered operations:
+
+```toml
+[[transform.steps]]
+op = "map"
+replace_map = { "WIP" = "draft" }
+
+[[transform.steps]]
+op = "append"
+text = "Crafted by Jon Allen"
+```
+
+What the current code says about that shape:
+
+- `verify` rejects it outright: `unknown [transform] keys: steps`, and `mode` must
+  stay inside `strip | space | map`. So the schema, the validator and the
+  documentation change together.
+- `text-transform` only serves `pre-commit`, `pre-merge-commit` and `commit-msg`.
+  A pipeline that can append text would first have to widen that list, and each
+  step would need to know whether it is looking at a staged blob or the message
+  file.
+- The `map` validator's "a replacement may not be transformed again" rule becomes
+  an ordering question: step 2's output is step 3's input. Today
+  `Transform.apply()` loops to a fixed point, which is what makes `test`'s
+  idempotence check meaningful; a pipeline runs each step once, so any step that
+  cascades would fail that check until the runner learned about pipelines.
+- Schema v1 has one mode per unit. Adding `steps` next to `mode` would leave two
+  ways to say the same thing, so the honest version is `schema = 2` where `steps`
+  replaces `mode`/`strip_ranges`/`replace_map`, with the loader lifting a v1 block
+  into a single-step pipeline so existing units keep working.
+
+Recommendation: wait. Two small units with different `priority` values already run
+in a defined order, and they are easier to read, review, disable and test than one
+pipeline. Build the pipeline when a real unit needs two operations that cannot be
+separated, and bring the fixed-point question to that change.
 
 ## Open decisions
 
@@ -647,6 +696,9 @@ Product questions that the code did not have to answer:
 - `append` inserts one blank line and `prefix` inserts nothing but its own text, so
   spacing lives in `--text`. If that proves too subtle for prefix, add a separator
   setting rather than changing the default.
-- When should a generated unit contain multiple hooks instead of recommending
-  separate single-purpose units?
-- Should declarative operations extend schema v1 or introduce a new schema version?
+- One unit with several hooks is now possible; the guidance is still "one unit per
+  job". Two hooks in one unit make sense when the logic is the same (a trailer, a
+  marker, a protected branch). It stops making sense as soon as the hooks need
+  different settings.
+- If the pipeline is ever built: `schema = 2` with `steps`, not a second way to say
+  `mode` inside v1.

@@ -167,21 +167,23 @@ jobs:
 
 
 def init_unit(folder: Path, profile: str | None = None, ci: bool = False,
-              hook: str | None = None, pattern: str | None = None,
-              text: list | None = None, branch: list | None = None,
-              message: list | None = None) -> list:
+              hooks: list | None = None, pattern: str | None = None,
+              preset: str | None = None, text: list | None = None,
+              branch: list | None = None, message: list | None = None) -> list:
     """Write a starter unit. Existing files are never overwritten.
 
-    With no `pattern`, the original two starters are written exactly as before
-    (`--profile exec|text-transform`). With a `pattern`, `templates` renders it.
+    With no `pattern` and no `preset`, the original two starters are written
+    exactly as before (`--profile exec|text-transform`). Otherwise `templates`
+    renders one, and `--hook` may name several hooks for a single unit.
     """
     folder = Path(folder)
     name = folder.resolve().name.lower().replace(" ", "-")
-    if pattern is not None or hook is not None:
-        if pattern is None:
-            raise ValueError("--hook needs --pattern, e.g. --pattern append")
-        files = templates.render(name, pattern=pattern, hook=hook, profile=profile,
-                                 text=text, branch=branch, message=message)
+    if pattern is not None or preset is not None or hooks is not None:
+        if pattern is None and preset is None:
+            raise ValueError("--hook needs --pattern or --preset")
+        files = templates.render(name, pattern=pattern, preset=preset, hooks=hooks,
+                                 profile=profile, text=text, branch=branch,
+                                 message=message)
     else:
         profile = profile or "exec"
         template = _TRANSFORM_MANIFEST if profile == "text-transform" else _EXEC_MANIFEST

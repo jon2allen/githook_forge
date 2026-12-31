@@ -261,7 +261,8 @@ def cmd_test(args) -> int:
 
 def cmd_init_unit(args) -> int:
     for f in conformance.init_unit(Path(args.path), args.profile, args.ci,
-                                   hook=args.hook, pattern=args.pattern, text=args.text,
+                                   hooks=args.hook, pattern=args.pattern,
+                                   preset=args.preset, text=args.text,
                                    branch=args.branch, message=args.message):
         print(f"wrote {Path(args.path) / f}")
     return 0
@@ -376,10 +377,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path")
     s.add_argument("--profile", choices=PROFILES, default=None,
                    help="exec or text-transform; --pattern chooses its own")
-    s.add_argument("--hook", default=None,
-                   help="hook type the unit serves (default: the pattern's own)")
+    s.add_argument("--hook", action="append", default=None, metavar="HOOK",
+                   help="hook the unit serves; repeat to serve several "
+                        "(default: the pattern's own)")
     s.add_argument("--pattern", choices=sorted(templates.PATTERNS), default=None,
                    help="a ready-made pattern instead of the plain starter")
+    s.add_argument("--preset", choices=sorted(templates.PRESETS), default=None,
+                   help="a curated pattern with its options already filled in")
     s.add_argument("--text", action="append", default=None, metavar="TEXT",
                    help="text to add or the marker to block; OLD=NEW for transform")
     s.add_argument("--branch", action="append", default=None, metavar="NAME",

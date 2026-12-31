@@ -237,7 +237,8 @@ outside the registry; `git clone` for GitHub; stdlib `curses`; MIT license.
 | v0.2.0 | chain stages, stdin replay, `text-transform`, `verify`/`test`, dual-mode units | done |
 | v0.3.0 | `--trust`, drift check, reduced env, timeout, `log --since`, TUI install, sandbox opt-in | done |
 | v0.4.0 | signature verification, PyPI source | done (SSH signatures); textual TUI not planned |
-| v0.5.0 | `init-unit --pattern` (append, prefix, transform, block-text, block-branch, commit-summary, notify), empty-message check for `prepare-commit-msg` | done |
+| v0.5.0 | `init-unit --pattern` (append, prefix, transform, block-text, block-branch, commit-summary, notify), multi-hook units, presets, empty-message check for `prepare-commit-msg` | done |
+| v0.6.0 | declarative `[[transform.steps]]` pipeline | evaluated, not planned yet |
 | Release | `git init`, commit, push; publish `emoji`/`emdash` v1.1.0 | **waiting for approval** |
 
 All stages ship together as 0.1.0 until the first release.

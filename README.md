@@ -91,8 +91,9 @@ githook-forge log [-n N] [--hook H] [--unit U] [--since 2h] [--json]
 githook-forge run <hook> [args...]              # manual dispatch
 githook-forge tui                               # space=toggle, i=install, l=logs, q=quit
 githook-forge init-unit <dir> [--profile text-transform] [--ci]
-githook-forge init-unit <dir> --pattern <pattern> [--hook <hook>] \
+githook-forge init-unit <dir> --pattern <pattern> [--hook <hook> ...] \
     [--text TEXT | --text OLD=NEW ...] [--branch NAME] [--message TEXT]
+githook-forge init-unit <dir> --preset <preset> [--text TEXT]
 githook-forge verify <dir>
 githook-forge test <dir | name> [--trust]
 githook-forge sign <dir> --key <ssh key>
@@ -111,6 +112,12 @@ Patterns, per hook: `append` and `prefix` on `commit-msg`/`prepare-commit-msg`,
 unit with one settings block at the top. `transform` writes a `text-transform` unit
 instead: literal replacements only, no code, and no `--trust` to install it.
 Without `--pattern`, `init-unit` still writes the original `commit-msg` starter.
+
+Repeat `--hook` to serve several hooks from one unit, for example
+`--pattern append --hook commit-msg --hook prepare-commit-msg`; the entry reads
+`GITHOOK_FORGE_HOOK` to know which hook it is running as. `--preset` is a shortcut
+for the four common cases: `append-signature`, `no-wip`, `protect-main` and
+`commit-summary`.
 
 With no `@ref`, a `github:` install takes the latest release, or the default branch
 if the repository has none.
