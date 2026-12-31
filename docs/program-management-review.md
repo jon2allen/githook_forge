@@ -1,4 +1,4 @@
-# Program Management Review — githook-forge
+# Program Management Review - githook-forge
 
 - **Project:** `githook-forge` (import package `githook_forge`, CLI `githook-forge`)
 - **Version:** 0.1.0
@@ -9,7 +9,7 @@
 
 ## 1. Background and motivation
 
-Two existing in-house projects — `emdash` and `emoji` — each implement a portable
+Two existing in-house projects - `emdash` and `emoji` - each implement a portable
 global git hook pair (`pre-commit` + `commit-msg`) that auto-cleans content
 (Unicode dash variants; emoji clusters) with chaining to repo-local hooks,
 fail-closed blocking, and `.gitattributes` exemptions. They interoperate by
@@ -58,11 +58,11 @@ unprivileged-user sandbox layer; minisign/cosign (SSH signatures are used instea
 └── logs/hooks.jsonl     # {ts, event, hook, unit, exit, duration_ms, ...}
 ```
 
-- `manifest.py`, `registry.py` — schema v1, strict validation; atomic JSON registry
-- `dispatcher.py`, `legacy.py` — the three-stage chain (5c)
-- `transform.py`, `sandbox.py` — the two profiles (5a)
-- `installer.py`, `sources.py`, `trust.py` — fetch, pin, sign, set up, restore, update
-- `conformance.py`, `cli.py`, `tui.py`, `execlog.py` — tools and logging
+- `manifest.py`, `registry.py` - schema v1, strict validation; atomic JSON registry
+- `dispatcher.py`, `legacy.py` - the three-stage chain (5c)
+- `transform.py`, `sandbox.py` - the two profiles (5a)
+- `installer.py`, `sources.py`, `trust.py` - fetch, pin, sign, set up, restore, update
+- `conformance.py`, `cli.py`, `tui.py`, `execlog.py` - tools and logging
 
 ## 5. Interfaces and conventions (the contract units must satisfy)
 
@@ -86,9 +86,9 @@ splits units into two **profiles**:
 
 | | `text-transform` | `exec` |
 |---|---|---|
-| Ships code? | No — declarative `[transform]` block only | Yes — `entry` subprocess |
+| Ships code? | No - declarative `[transform]` block only | Yes - `entry` subprocess |
 | Executed by | the forge engine, in-process, on the text only | user's OS, sandboxed |
-| Worst case | mangled text (recoverable from git); DoS bounded by `max_input_bytes`; no regexes | arbitrary code execution — mitigated, never eliminated |
+| Worst case | mangled text (recoverable from git); DoS bounded by `max_input_bytes`; no regexes | arbitrary code execution - mitigated, never eliminated |
 | Install | normal | requires `--trust`; sha256 pinned; optional SSH signature check; static scan flags `subprocess`/`socket`/`eval`/`ctypes` as a review aid only |
 
 Sandbox layers for `exec` (all logged to the JSONL log): no network

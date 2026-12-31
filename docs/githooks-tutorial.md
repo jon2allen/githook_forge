@@ -29,7 +29,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 1. `pre-commit` — Gatekeeper for What Enters History
+## 1. `pre-commit` - Gatekeeper for What Enters History
 
 **Fires:** right before Git snapshots the staging area into a commit.  
 **Input:** staged file paths (in `githook-forge`, NUL-delimited on stdin, deletions excluded).
@@ -69,7 +69,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 2. `prepare-commit-msg` — Smart Commit Templates
+## 2. `prepare-commit-msg` - Smart Commit Templates
 
 **Fires:** after Git prepares the default commit message, *before* your editor opens.  
 **Input:** `argv[1]` = message file; `argv[2]` = source (`message`, `template`, `merge`, `squash`, `commit`).
@@ -99,7 +99,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 3. `commit-msg` — Standards & Provenance on Commit History
+## 3. `commit-msg` - Standards & Provenance on Commit History
 
 **Fires:** after you finish writing the commit message, before the commit is finalized.  
 **Input:** `argv[1]` = path to the commit message file (editable in place).
@@ -127,7 +127,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 4. `post-commit` — Lightweight Reactions After a Commit
+## 4. `post-commit` - Lightweight Reactions After a Commit
 
 **Fires:** immediately after a commit is recorded. Cannot abort the commit.  
 **Input:** none (inspect `HEAD` with `git log -1` or `git show --stat`).
@@ -150,7 +150,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 5. `pre-rebase` — Guardrails Against History Accidents
+## 5. `pre-rebase` - Guardrails Against History Accidents
 
 **Fires:** before `git rebase` begins.  
 **Input:** `argv[1]` = upstream branch; `argv[2]` = branch being rebased (omitted if current `HEAD`).
@@ -172,7 +172,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 6. `post-checkout` — Keep Your Working Tree in Sync on Branch Switches
+## 6. `post-checkout` - Keep Your Working Tree in Sync on Branch Switches
 
 **Fires:** after `git checkout` or `git switch`.  
 **Input:** `argv[1]` = previous `HEAD`, `argv[2]` = new `HEAD`, `argv[3]` = `1` for branch checkout, `0` for file checkout.
@@ -195,7 +195,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 7. `post-merge` — Post-Pull Upkeep
+## 7. `post-merge` - Post-Pull Upkeep
 
 **Fires:** after a successful `git merge` or `git pull`.  
 **Input:** `argv[1]` = `1` if squash merge, `0` otherwise.
@@ -216,7 +216,7 @@ management easier, leaving audit markers, and a few novel ideas.
 
 ---
 
-## 8. `pre-push` — The Final Quality Gate
+## 8. `pre-push` - The Final Quality Gate
 
 **Fires:** before `git push` transfers objects to a remote.  
 **Input:** `argv[1]` = remote name, `argv[2]` = remote URL; stdin = `<local_ref> <local_oid> <remote_ref> <remote_oid>` lines.
@@ -256,7 +256,7 @@ management easier, leaving audit markers, and a few novel ideas.
 4. **Clear failure messages.** Whenever a hook returns non-zero, print *what*
    failed, *which file/line* triggered it, and *how to fix it* to stderr.
 5. **Composable.** Under `githook-forge`, multiple units share one hook in
-   `(priority, name)` order — don't assume your unit runs first or last, and
+   `(priority, name)` order - don't assume your unit runs first or last, and
    respect `GITHOOK_FORGE_CHAIN` to avoid recursion.
 
 To build and install any of these as a `githook-forge` unit, see

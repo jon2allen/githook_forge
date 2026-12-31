@@ -169,7 +169,7 @@ so start with the generator and come back when you need behaviour it does not
 cover. `pre-merge-commit` takes the same input as `pre-commit`, so the first
 example below serves both.
 
-### `pre-commit` — block staged files containing a marker
+### `pre-commit` - block staged files containing a marker
 
 Staged paths arrive NUL-delimited on stdin (deletions excluded). Check the staged
 copy, not the working file: the two can differ.
@@ -215,7 +215,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `commit-msg` — append a line to commit messages
+### `commit-msg` - append a line to commit messages
 
 `argv[1]` is the commit message file. Leave an empty message empty, so git can
 still abort the commit, and add lines above git's comment block. This is what
@@ -270,7 +270,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `prepare-commit-msg` — prefix message with the current branch
+### `prepare-commit-msg` - prefix message with the current branch
 
 `argv[1]` is the message file; `argv[2]` (optional) is the source (`message`,
 `template`, `merge`, `squash`, `commit`). This example only prefixes messages
@@ -321,7 +321,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `pre-push` — block direct pushes to `main`
+### `pre-push` - block direct pushes to `main`
 
 `argv[1]` is remote name, `argv[2]` is remote URL; stdin receives
 `<local_ref> <local_oid> <remote_ref> <remote_oid>` lines.
@@ -357,7 +357,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `post-commit` — print a short commit summary
+### `post-commit` - print a short commit summary
 
 No arguments; runs after the commit is created (non-blocking).
 
@@ -392,7 +392,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `post-merge` — remind to reinstall dependencies if lockfiles changed
+### `post-merge` - remind to reinstall dependencies if lockfiles changed
 
 `argv[1]` is `1` for a squash merge, `0` otherwise.
 
@@ -431,7 +431,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `post-checkout` — notify on branch switch if `.env.example` changed
+### `post-checkout` - notify on branch switch if `.env.example` changed
 
 `argv[1]` = previous HEAD, `argv[2]` = new HEAD, `argv[3]` = `1` for branch
 checkout, `0` for file checkout. On `git clone` the previous HEAD is all zeros.
@@ -474,7 +474,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-### `pre-rebase` — block rebasing `main`
+### `pre-rebase` - block rebasing `main`
 
 `argv[1]` = upstream branch; `argv[2]` (optional) = branch being rebased
 (defaults to current branch).
@@ -527,7 +527,7 @@ githook-forge log --unit my-unit            # what ran, and how it exited
 
 `test` checks exit codes, that a second run changes nothing more, that a
 non-mutating unit changes nothing, and that an empty commit message stays empty
-for `commit-msg` and for `prepare-commit-msg` — the latter catches hooks that
+for `commit-msg` and for `prepare-commit-msg` - the latter catches hooks that
 fill the empty editor buffer and so break `git commit` aborting on an empty
 message.
 Put your own input in `tests/fixtures/<hook>`. To try a unit without touching your
