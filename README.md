@@ -113,6 +113,11 @@ unit with one settings block at the top. `transform` writes a `text-transform` u
 instead: literal replacements only, no code, and no `--trust` to install it.
 Without `--pattern`, `init-unit` still writes the original `commit-msg` starter.
 
+Leaving the setting out (no `--text`, `--branch` or `--message`) still writes a
+valid unit, so `init-unit` prints a `note:` saying it does nothing until the
+setting is filled in. Worth heeding for `block-*`: an empty marker protects
+nothing, and `verify`/`test` cannot tell the difference.
+
 Repeat `--hook` to serve several hooks from one unit, for example
 `--pattern append --hook commit-msg --hook prepare-commit-msg`; the entry reads
 `GITHOOK_FORGE_HOOK` to know which hook it is running as. `--preset` is a shortcut

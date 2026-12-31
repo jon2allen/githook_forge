@@ -724,3 +724,51 @@ def test_append_signature_preset_signs_a_real_commit(home, repo):
     subprocess.run(["git", "add", "q.txt"], check=True)
     subprocess.run(["git", "commit", "-q", "-m", "preset commit"], check=True)
     assert log_body() == "preset commit\n\nCrafted by Jon Allen\n\n"
+
+
+# --- an empty setting is announced, not discovered later ---
+
+@pytest.mark.parametrize("args,setting,flag,effect", [
+    (["--pattern", "append"], "TEXT", "--text", "does nothing"),
+    (["--pattern", "prefix", "--hook", "prepare-commit-msg"], "TEXT", "--text",
+     "does nothing"),
+    (["--pattern", "block-text", "--hook", "pre-commit"], "MARKER", "--text",
+     "blocks nothing"),
+    (["--pattern", "block-branch", "--hook", "pre-push"], "BRANCHES", "--branch",
+     "protects nothing"),
+    (["--pattern", "notify", "--hook", "post-commit"], "MESSAGE", "--message",
+     "prints nothing"),
+])
+def test_an_empty_setting_is_announced(home, capsys, args, setting, flag, effect):
+    folder = home / "starter"
+    assert cli_main(["init-unit", str(folder), *args]) == 0
+    err = capsys.readouterr().err
+    assert f"note: {setting} is empty, so this unit {effect}" in err
+    assert f"{folder / 'hook.py'}, or regenerate with {flag}" in err
+    # the unit is still written and still valid, it just does not do anything yet
+    assert (folder / "hook.py").is_file()
+    assert cli_main(["verify", str(folder)]) == 0
+
+
+@pytest.mark.parametrize("args", [
+    ["--pattern", "append", "--text", "Signed"],
+    ["--pattern", "block-text", "--text", "WIP"],
+    ["--pattern", "block-branch", "--branch", "main"],
+    ["--pattern", "notify", "--message", "done"],
+    ["--pattern", "transform"],
+    ["--pattern", "commit-summary"],
+    ["--preset", "append-signature"],
+    ["--preset", "no-wip"],
+    ["--preset", "protect-main"],
+])
+def test_a_configured_unit_is_quiet(home, capsys, args):
+    assert cli_main(["init-unit", str(home / "starter"), *args]) == 0
+    assert capsys.readouterr().err == ""
+
+
+def test_the_note_points_at_the_settings_block(home, capsys):
+    folder = generate(home / "signature", "--pattern", "append")
+    hook_source = (folder / "hook.py").read_text()
+    assert 'TEXT = ""' in hook_source
+    assert "nothing configured yet" in hook_source
+    assert "note: TEXT is empty" in capsys.readouterr().err

@@ -62,6 +62,11 @@ Choices the code settled, which this document now assumes:
   `BRANCHES` or `MESSAGE` means "do nothing", so a scaffold can be installed and
   filled in later. `transform` is the exception, because an empty map fails
   `verify`.
+- Because `verify` and `test` cannot tell an inert unit from a working one (a no-op
+  passes both), `init-unit` prints a `note:` naming the empty setting, the effect
+  ("does nothing", "blocks nothing", "protects nothing", "prints nothing") and the
+  flag that fills it. This covers the author; someone installing a fetched unit is
+  still on their own, which is the remaining gap in "Still open".
 
 The companion walkthrough `adding_signature.md` is the hand-edited version of the
 `append` template and is accurate for v0.1.0; now that the generator exists it
@@ -642,9 +647,10 @@ These were open questions in the first draft. The answers are what the code does
 - Whether `test` should assert that the configured text actually appears, not just
   that the run is idempotent and leaves empty messages empty. Post-hook output is
   currently shown while `test` runs, which is useful but untidy.
-- Whether installing a `--pattern` unit whose setting is still empty (`TEXT`,
-  `MARKER`, `BRANCHES`, `MESSAGE`) deserves a warning, since the installed unit
-  silently does nothing.
+- Whether `test` should also fail a unit that provably does nothing: for
+  `append`/`prefix` that means "a sample message must change", and for the blockers
+  it needs a `tests/fixtures/<hook>` sample containing the marker. The generation
+  note covers the author; this would cover a fetched unit.
 - Whether a blocker should offer "warn only" as an option, since a generated
   `block-branch` on `pre-push` is a hard refusal on day one.
 

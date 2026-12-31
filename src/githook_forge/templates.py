@@ -74,6 +74,23 @@ PRESETS = {
 # the file as an example to replace.
 EXAMPLE_PAIR = ("teh", "the")
 
+# Patterns whose generated unit does nothing until its one setting is filled in.
+# (setting name, the flag that fills it, what the unit does while it is empty)
+SETTINGS = {
+    "append": ("TEXT", "--text", "does nothing"),
+    "prefix": ("TEXT", "--text", "does nothing"),
+    "block-text": ("MARKER", "--text", "blocks nothing"),
+    "block-branch": ("BRANCHES", "--branch", "protects nothing"),
+    "notify": ("MESSAGE", "--message", "prints nothing"),
+}
+
+
+@dataclass(frozen=True)
+class Rendered:
+    """What `render` produced: the files, plus settings that are still empty."""
+    files: dict
+    warnings: tuple = ()         # of (setting, flag, effect)
+
 
 def _py(value: str) -> str:
     """A Python string literal, so user text can never break the generated file.
@@ -804,8 +821,8 @@ def _switch_check(only_checkout: bool) -> str:
 
 def render(name: str, *, pattern: str | None = None, preset: str | None = None,
            hooks=None, profile: str | None = None, text=None, branch=None,
-           message=None) -> dict:
-    """Return {relative path: contents} for one generated unit."""
+           message=None) -> Rendered:
+    """Render one generated unit: its files and any unconfigured settings."""
     if preset is not None:
         if preset not in PRESETS:
             raise ValueError(f"unknown preset: {preset!r} (choose from {', '.join(sorted(PRESETS))})")
@@ -840,27 +857,47 @@ def render(name: str, *, pattern: str | None = None, preset: str | None = None,
     if pattern == "transform":
         pairs = ", ".join(f"{_toml(old)} = {_toml(new)}"
                           for old, new in _parse_pairs(pattern, text).items())
-        return {"githook_forge.toml": _TRANSFORM_MANIFEST.format(
-            name=name, hooks=hooks_toml, pairs=pairs)}
+        return Rendered({"githook_forge.toml": _TRANSFORM_MANIFEST.format(
+            name=name, hooks=hooks_toml, pairs=pairs)})
 
+    value = _setting_value(pattern, text, branch, message)
     manifest = _EXEC_MANIFEST.format(
         pattern=pattern, purpose=spec.purpose, name=name, hooks=hooks_toml,
         mutating="true" if spec.mutating else "false",
         continue_on_error="true" if spec.continue_on_error else "false")
-    return {"githook_forge.toml": manifest,
-            "hook.py": _entry(pattern, hooks, hook_list, text, branch, message)}
+    return Rendered({"githook_forge.toml": manifest,
+                     "hook.py": _entry(pattern, hooks, hook_list, value)},
+                    _warnings(pattern, value))
 
 
-def _entry(pattern: str, hooks: list, hook_list: str, text, branch, message) -> str:
+def _setting_value(pattern: str, text, branch, message):
+    """The one setting a pattern writes into its settings block."""
+    if pattern in ("append", "prefix", "block-text"):
+        return _one_text(pattern, text)
+    if pattern == "block-branch":
+        return _branches(pattern, branch)
+    if pattern == "notify":
+        return _one_text(pattern, message, "--message")
+    return None
+
+
+def _warnings(pattern: str, value) -> tuple:
+    """Note a setting that is still empty: the unit would silently do nothing."""
+    if pattern not in SETTINGS or value:
+        return ()
+    return (SETTINGS[pattern],)
+
+
+def _entry(pattern: str, hooks: list, hook_list: str, value) -> str:
     if pattern == "append":
         return (_APPEND_ENTRY
                 .replace("__HOOKS__", hook_list)
-                .replace("__TEXT__", _py(_one_text(pattern, text))))
+                .replace("__TEXT__", _py(value)))
     if pattern == "prefix":
         prepare = "prepare-commit-msg" in hooks
         return (_PREFIX_ENTRY
                 .replace("__HOOKS__", hook_list)
-                .replace("__TEXT__", _py(_one_text(pattern, text)))
+                .replace("__TEXT__", _py(value))
                 .replace("__SOURCES__", '("message", "commit")' if prepare else "()")
                 .replace("__SOURCE_HINT__", _PREPARE_NOTE if prepare else _NO_SOURCE_NOTE)
                 .replace("__INPUT__", "; argv[2] is the source"
@@ -872,8 +909,7 @@ def _entry(pattern: str, hooks: list, hook_list: str, text, branch, message) -> 
             template = _BLOCK_TEXT_STAGED
         else:
             template = _BLOCK_TEXT_MULTI
-        return template.replace("__HOOKS__", hook_list).replace(
-            "__TEXT__", _py(_one_text(pattern, text)))
+        return template.replace("__HOOKS__", hook_list).replace("__TEXT__", _py(value))
     if pattern == "block-branch":
         if hooks == ["pre-push"]:
             template = _BLOCK_BRANCH_PUSH
@@ -882,7 +918,7 @@ def _entry(pattern: str, hooks: list, hook_list: str, text, branch, message) -> 
         else:
             template = _BLOCK_BRANCH_MULTI
         return template.replace("__HOOKS__", hook_list).replace(
-            "__BRANCHES__", _py_tuple(_branches(pattern, branch)))
+            "__BRANCHES__", _py_tuple(value))
     if pattern == "commit-summary":
         return _COMMIT_SUMMARY_ENTRY.replace("__HOOKS__", hook_list)
     if pattern == "notify":
@@ -890,7 +926,7 @@ def _entry(pattern: str, hooks: list, hook_list: str, text, branch, message) -> 
         inputs = "; ".join(_NOTIFY_INPUT[hook] for hook in hooks)
         return (_NOTIFY_ENTRY
                 .replace("__HOOKS__", hook_list)
-                .replace("__TEXT__", _py(_one_text(pattern, message, "--message")))
+                .replace("__TEXT__", _py(value))
                 .replace("__INPUT__", inputs)
                 .replace("__EXTRA_SETTING__", _SWITCH_SETTING if checkout else _NO_SWITCH_SETTING)
                 .replace("__EXTRA_CHECK__", _switch_check(checkout)))

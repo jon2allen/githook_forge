@@ -1,6 +1,7 @@
 """Authoring tools: verify a unit, run its conformance checks, start a new one."""
 import os
 import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -175,15 +176,20 @@ def init_unit(folder: Path, profile: str | None = None, ci: bool = False,
     With no `pattern` and no `preset`, the original two starters are written
     exactly as before (`--profile exec|text-transform`). Otherwise `templates`
     renders one, and `--hook` may name several hooks for a single unit.
+
+    A pattern whose setting was left out still writes a working (inert) unit, so
+    its "this does nothing until you fill it in" note goes to stderr.
     """
     folder = Path(folder)
     name = folder.resolve().name.lower().replace(" ", "-")
+    notes = ()
     if pattern is not None or preset is not None or hooks is not None:
         if pattern is None and preset is None:
             raise ValueError("--hook needs --pattern or --preset")
-        files = templates.render(name, pattern=pattern, preset=preset, hooks=hooks,
-                                 profile=profile, text=text, branch=branch,
-                                 message=message)
+        rendered = templates.render(name, pattern=pattern, preset=preset, hooks=hooks,
+                                    profile=profile, text=text, branch=branch,
+                                    message=message)
+        files, notes = rendered.files, rendered.warnings
     else:
         profile = profile or "exec"
         template = _TRANSFORM_MANIFEST if profile == "text-transform" else _EXEC_MANIFEST
@@ -202,4 +208,7 @@ def init_unit(folder: Path, profile: str | None = None, ci: bool = False,
         if rel == "hook.py":
             target.chmod(0o755)
     load_and_validate(folder)
+    for setting, flag, effect in notes:
+        print(f"note: {setting} is empty, so this unit {effect}. Set it in "
+              f"{folder / 'hook.py'}, or regenerate with {flag}.", file=sys.stderr)
     return sorted(files)

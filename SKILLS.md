@@ -71,6 +71,11 @@ githook-forge init-unit guard --pattern block-text \
     --hook pre-commit --hook commit-msg --text "DO NOT COMMIT"
 ```
 
+Leaving the setting out writes a valid but inert unit, so `init-unit` prints a
+`note:` naming the empty setting and how to fill it. Take it seriously: an
+unconfigured `block-text` or `block-branch` allows everything, and `verify` and
+`test` cannot tell the difference.
+
 Four presets fill in a whole pattern: `append-signature`, `no-wip`, `protect-main`
 and `commit-summary`, for example `githook-forge init-unit signature --preset
 append-signature`. Any option the preset accepts can still be passed, and
