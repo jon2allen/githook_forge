@@ -2,7 +2,11 @@
 
 One place to manage git hooks. Install, enable, disable and remove hook "units",
 which run in a fixed order for every repository, with an execution log and a
-terminal UI. Python 3.11+, standard library only. MIT licensed.
+terminal UI. Pre-defined templates and presets cover the common jobs out of the
+box - message append/prefix, text transforms, text and branch blockers, commit
+summaries, and notifications - across all nine hook types, in `exec` or no-code
+`text-transform` profiles (full list in [SKILLS.md](SKILLS.md)). Python 3.11+,
+standard library only. MIT licensed.
 
 It works alongside standalone global hooks such as
 [emoji](https://github.com/jon2allen/emoji) and
