@@ -32,6 +32,11 @@ def fail_closed_file() -> Path:
     return githook_forge_home() / "fail_closed"
 
 
+def debug_file() -> Path:
+    """Debug flag lives outside the registry, same reason as fail_closed."""
+    return githook_forge_home() / "debug"
+
+
 def allowed_signers_file() -> Path:
     return githook_forge_home() / "trust" / "allowed_signers"
 

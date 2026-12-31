@@ -145,6 +145,21 @@ def test_dispatch_order_and_exit_codes(home, monkeypatch):
     assert [e["unit"] for e in events] == ["first", "second"]
 
 
+def test_dispatch_debug_lines_only_when_debug_on(home, monkeypatch, capsys):
+    _register(home, make_unit(home / "u1", name="first", priority=10, hooks=("commit-msg",)), "first")
+    monkeypatch.delenv("GITHOOK_FORGE_CHAIN", raising=False)
+    monkeypatch.delenv("GITHOOK_FORGE_DEBUG", raising=False)
+    assert dispatcher.dispatch("commit-msg", ["msgfile"], Registry()) == 0
+    err = capsys.readouterr().err
+    assert "debug:" not in err                      # off by default
+    monkeypatch.setenv("GITHOOK_FORGE_DEBUG", "1")
+    assert dispatcher.dispatch("commit-msg", ["msgfile"], Registry()) == 0
+    err = capsys.readouterr().err
+    assert "debug: dispatch commit-msg" in err
+    assert "debug: unit first: start commit-msg" in err
+    assert "debug: unit first: finish commit-msg (exit 0," in err
+
+
 def test_dispatch_skips_individually_disabled_hook(home, monkeypatch):
     calls = home / "calls.txt"
     _register(home, make_unit(home / "u1", name="first", priority=10,

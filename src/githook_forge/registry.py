@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import SCHEMA_VERSION
 from .manifest import DEFAULT_TIMEOUT, KNOWN_HOOKS, Unit
-from .paths import fail_closed_file, registry_file, units_dir
+from .paths import debug_file, fail_closed_file, registry_file, units_dir
 
 
 class RegistryError(Exception):
@@ -136,6 +136,19 @@ class Registry:
 
     def set_fail_closed(self, value: bool) -> None:
         marker = fail_closed_file()
+        if value:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch()
+        else:
+            marker.unlink(missing_ok=True)
+
+    def debug(self) -> bool:
+        if os.environ.get("GITHOOK_FORGE_DEBUG", "").lower() in ("1", "true", "yes", "on"):
+            return True
+        return debug_file().exists()
+
+    def set_debug(self, value: bool) -> None:
+        marker = debug_file()
         if value:
             marker.parent.mkdir(parents=True, exist_ok=True)
             marker.touch()

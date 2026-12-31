@@ -36,6 +36,12 @@ def _say(message: str) -> None:
     print(f"[githook-forge] {message}", file=sys.stderr, flush=True)
 
 
+def _debug(message: str) -> None:
+    """Generic trace line, shown when debug is on (config debug on | GITHOOK_FORGE_DEBUG=1)."""
+    if Registry().debug():
+        print(f"[githook-forge] debug: {message}", file=sys.stderr, flush=True)
+
+
 # --- staged files ---
 
 def _staged() -> list:
@@ -263,12 +269,15 @@ def run_unit(record: dict, unit_dir: Path, hook: str, args: list,
 
 def _run_script(path: Path, hook: str, args: list, stdin_data: bytes | None, env: dict, stage: str) -> int:
     start = time.monotonic()
+    _debug(f"{stage} hook {path.name}: start {hook}")
     try:
         proc = subprocess.run([str(path), *args], input=stdin_data, env=env)
         rc = proc.returncode
     except OSError as e:
         _say(f"cannot run {path}: {e}")
         rc = 2
+    _debug(f"{stage} hook {path.name}: finish {hook} (exit {rc}, "
+           f"{round((time.monotonic() - start) * 1000, 1)}ms)")
     log_event({"event": "script", "hook": hook, "stage": stage, "path": str(path), "exit": rc,
                "duration_ms": round((time.monotonic() - start) * 1000, 1)})
     if rc != 0:
@@ -306,6 +315,7 @@ def dispatch(hook: str, args: list, registry: Registry | None = None,
     if guard:
         env[guard] = "1"    # the forge runs the repo-local hook once, for everyone
 
+    _debug(f"dispatch {hook} args={redact(args)}")
     log_event({"event": "dispatch", "hook": hook, "args": redact(args)})
 
     # Stages 1 and 2: the repository's hook, then the previous hooks folder.
@@ -342,6 +352,7 @@ def _run_units(reg: Registry, units: list, hook: str, args: list,
         name = record["name"]
         unit_dir = reg.unit_dir(name)
         start = time.monotonic()
+        started = False
         try:
             if tree_digest(unit_dir) != record["sha256"]:
                 _say(f"unit {name} changed since it was installed (sha256 differs); not running it. "
@@ -349,13 +360,18 @@ def _run_units(reg: Registry, units: list, hook: str, args: list,
                 log_event({"event": "drift", "hook": hook, "unit": name})
                 rc = 2
             else:
+                _debug(f"unit {name}: start {hook}")
+                started = True
                 rc = run_unit(record, unit_dir, hook, list(args), stdin_data, env)
         except (OSError, subprocess.CalledProcessError, KeyError, ValueError) as e:
             rc = 2
             _say(f"unit {name} could not run: {e}")
             log_event({"event": "unit_error", "hook": hook, "unit": name, "error": str(e), "exit": rc})
+        elapsed_ms = round((time.monotonic() - start) * 1000, 1)
+        if started:
+            _debug(f"unit {name}: finish {hook} (exit {rc}, {elapsed_ms}ms)")
         log_event({"event": "unit", "hook": hook, "unit": name, "exit": rc,
-                   "duration_ms": round((time.monotonic() - start) * 1000, 1),
+                   "duration_ms": elapsed_ms,
                    "mutating": record["mutating"]})
         if rc == 0:
             continue
