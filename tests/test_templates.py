@@ -83,6 +83,10 @@ PATTERN_OPTIONS = {
     "append": ["--text", "Crafted by Jon Allen"],
     "prefix": ["--text", "[main] "],
     "transform": ["--text", "WIP=draft"],
+    "block-text": ["--text", "WIP"],
+    "block-branch": ["--branch", "main", "--branch", "release"],
+    "commit-summary": [],
+    "notify": ["--message", "done"],
 }
 
 
@@ -119,12 +123,33 @@ def test_transform_needs_no_trust_but_append_does(home):
     (["--pattern", "append", "--text", "a", "--text", "b"], "takes one --text"),
     (["--pattern", "transform", "--text", "no-pair"], "OLD=NEW"),
     (["--pattern", "transform", "--text", "=x"], "needs text before '='"),
+    (["--pattern", "block-text", "--hook", "pre-push"], "not supported for pre-push"),
+    (["--pattern", "block-branch", "--hook", "pre-commit"], "not supported for pre-commit"),
+    (["--pattern", "notify", "--branch", "main"], "takes --message, not --branch"),
+    (["--pattern", "commit-summary", "--text", "x"], "takes no options"),
+    (["--pattern", "block-branch", "--text", "x"], "takes --branch, not --text"),
+    (["--pattern", "block-branch", "--branch", ""], "needs a branch name"),
+    (["--pattern", "block-branch", "--branch", "two words"], "needs a branch name"),
 ])
 def test_bad_combinations_say_what_to_do(home, capsys, args, expected):
     folder = home / "bad"
     assert cli_main(["init-unit", str(folder), *args]) == 1
     assert expected in capsys.readouterr().err
     assert not folder.exists()                            # nothing half-written
+
+
+def test_notify_without_a_message_is_silent_but_valid(home):
+    folder = generate(home / "quiet-notice", "--pattern", "notify")
+    assert run_hook(folder).stdout == ""
+    assert load_and_validate(folder).continue_on_error is True
+
+
+def test_blocker_manifests_are_non_mutating_and_post_hooks_never_block(home):
+    blocker = load_and_validate(generate(home / "block", "--pattern", "block-text",
+                                         "--text", "x", "--hook", "pre-commit"))
+    assert blocker.mutating is False
+    summary = load_and_validate(generate(home / "summary", "--pattern", "commit-summary"))
+    assert (summary.mutating, summary.continue_on_error) == (False, True)
 
 
 # --- --text never breaks the generated file ---
@@ -144,7 +169,7 @@ def test_text_is_escaped(home):
     'two """ triple quotes',
     "single ' and double \" quotes",
     "tab\there",
-    "unicode - ",
+    "unicode ünïcode 中文",
     "x" * 500,
 ])
 def test_awkward_text_round_trips(home, text):
@@ -386,6 +411,166 @@ def test_transform_keeps_text_it_does_not_match(home):
     folder = generate(home / "cleaner", "--pattern", "transform",
                       "--text", "WIP=draft", "--text", "TODO=")
     engine = Transform(load_and_validate(folder).transform)
-    assert engine.apply("WIP here and TODO there - fine\n") == "draft here and  there - fine\n"
+    assert engine.apply("WIP here and TODO there, fine\n") == "draft here and  there, fine\n"
     assert engine.apply(engine.apply("WIP x")) == engine.apply("WIP x")
 
+
+# --- Phase 2: blockers and post-hooks ---
+
+def run_hook(folder: Path, *args, stdin: str = "") -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(folder / "hook.py"), *map(str, args)],
+                          input=stdin, capture_output=True, text=True)
+
+
+def staged(*paths: str) -> str:
+    return "".join(path + "\0" for path in paths)
+
+
+def test_block_text_checks_the_staged_copy_not_the_working_file(home, repo):
+    folder = generate(home / "no-marker", "--pattern", "block-text",
+                      "--hook", "pre-commit", "--text", "DO NOT COMMIT")
+    (repo / "a.txt").write_text("DO NOT COMMIT\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.txt"], check=True)
+    (repo / "a.txt").write_text("clean now\n", encoding="utf-8")     # unstaged fix
+    blocked = run_hook(folder, stdin=staged("a.txt"))
+    assert (blocked.returncode, "blocked" in blocked.stderr) == (1, True)
+
+    subprocess.run(["git", "add", "a.txt"], check=True)              # fix staged
+    assert run_hook(folder, stdin=staged("a.txt")).returncode == 0
+
+
+def test_block_text_allows_a_marker_only_in_the_working_file(home, repo):
+    folder = generate(home / "no-marker", "--pattern", "block-text",
+                      "--hook", "pre-commit", "--text", "DO NOT COMMIT")
+    (repo / "b.txt").write_text("clean\n", encoding="utf-8")
+    subprocess.run(["git", "add", "b.txt"], check=True)
+    (repo / "b.txt").write_text("DO NOT COMMIT\n", encoding="utf-8")
+    assert run_hook(folder, stdin=staged("b.txt")).returncode == 0
+
+
+def test_block_text_skips_binary_blobs(home, repo):
+    folder = generate(home / "no-marker", "--pattern", "block-text",
+                      "--hook", "pre-commit", "--text", "DO NOT COMMIT")
+    (repo / "blob.bin").write_bytes(b"\x00\x01DO NOT COMMIT\x02\n")
+    subprocess.run(["git", "add", "blob.bin"], check=True)
+    assert run_hook(folder, stdin=staged("blob.bin")).returncode == 0
+
+
+def test_block_text_without_a_marker_blocks_nothing(home, repo):
+    folder = generate(home / "quiet", "--pattern", "block-text", "--hook", "pre-commit")
+    (repo / "c.txt").write_text("DO NOT COMMIT\n", encoding="utf-8")
+    subprocess.run(["git", "add", "c.txt"], check=True)
+    assert run_hook(folder, stdin=staged("c.txt")).returncode == 0
+
+
+def test_block_text_message_hook_ignores_comments_and_the_diff(home):
+    folder = generate(home / "no-marker", "--pattern", "block-text",
+                      "--hook", "commit-msg", "--text", "DO NOT COMMIT")
+    clean = message(folder / "clean", "Subject\n\n# DO NOT COMMIT\n"
+                                      "# ------- >8 -------\n"
+                                      "+DO NOT COMMIT in the diff\n")
+    assert run_hook(folder, clean).returncode == 0
+
+    bad = message(folder / "bad", "DO NOT COMMIT here\n")
+    blocked = run_hook(folder, bad)
+    assert (blocked.returncode, "the message contains" in blocked.stderr) == (1, True)
+
+
+def test_block_branch_blocks_updates_and_deletes(home):
+    folder = generate(home / "protect", "--pattern", "block-branch",
+                      "--branch", "main", "--branch", "refs/heads/release")
+    sha, zero = "a" * 40, "0" * 40
+    update = f"refs/heads/main {sha} refs/heads/main {sha}\n"
+    blocked = run_hook(folder, "origin", "https://example.com/r.git", stdin=update)
+    assert (blocked.returncode, "update" in blocked.stderr) == (1, True)
+
+    delete = f"(delete) {zero} refs/heads/release {sha}\n"
+    blocked = run_hook(folder, "origin", "url", stdin=delete)
+    assert (blocked.returncode, "delete" in blocked.stderr) == (1, True)
+
+    feature = f"refs/heads/feature {sha} refs/heads/feature {sha}\n"
+    assert run_hook(folder, "origin", "url", stdin=feature).returncode == 0
+    tag = f"refs/tags/v1 {sha} refs/tags/v1 {sha}\n"
+    assert run_hook(folder, "origin", "url", stdin=tag).returncode == 0
+    assert run_hook(folder, "origin", "url", stdin="garbage\n").returncode == 0
+
+
+def test_block_branch_rebase_uses_argv_or_the_current_branch(home, repo):
+    folder = generate(home / "protect", "--pattern", "block-branch",
+                      "--hook", "pre-rebase", "--branch", "main")
+    assert run_hook(folder, "main").returncode == 1                   # rebasing main
+    assert run_hook(folder, "main", "feature").returncode == 0        # rebasing feature
+    assert run_hook(folder, "main").returncode == 1                   # still on main
+    subprocess.run(["git", "checkout", "-q", "-b", "feature"], check=True)
+    assert run_hook(folder, "main").returncode == 0
+
+
+def test_commit_summary_prints_the_new_commit(home, repo):
+    folder = generate(home / "summary", "--pattern", "commit-summary")
+    (repo / "s.txt").write_text("s\n", encoding="utf-8")
+    subprocess.run(["git", "add", "s.txt"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "a summary subject"], check=True)
+    out = run_hook(folder)
+    assert out.returncode == 0
+    assert "a summary subject" in out.stdout
+    assert "file changed" in out.stdout
+    assert run_hook(folder, "ignored-argument").returncode == 0
+
+
+@pytest.mark.parametrize("hook_name", ["post-commit", "post-merge"])
+def test_notify_always_prints_and_never_blocks(home, hook_name):
+    folder = generate(home / "notice", "--pattern", "notify", "--hook", hook_name,
+                      "--message", "remember to run the tests")
+    out = run_hook(folder, "0")
+    assert (out.returncode, out.stdout.strip()) == (0, "remember to run the tests")
+    assert run_hook(folder).returncode == 0
+
+
+def test_notify_post_checkout_only_on_branch_switches(home):
+    folder = generate(home / "notice", "--pattern", "notify", "--hook", "post-checkout",
+                      "--message", "switched")
+    assert run_hook(folder, "a" * 40, "b" * 40, "1").stdout.strip() == "switched"
+    assert run_hook(folder, "a" * 40, "b" * 40, "0").stdout == ""
+    assert run_hook(folder).returncode == 0
+
+
+# --- Phase 2 through the forge ---
+
+def test_installed_pre_commit_blocker_stops_a_real_commit(home, repo):
+    folder = generate(home / "no-marker", "--pattern", "block-text",
+                      "--hook", "pre-commit", "--text", "DO NOT COMMIT")
+    installer.install(str(folder), trust=True)
+    (repo / "w.txt").write_text("DO NOT COMMIT\n", encoding="utf-8")
+    subprocess.run(["git", "add", "w.txt"], check=True)
+    failed = subprocess.run(["git", "commit", "-m", "should fail"], capture_output=True, text=True)
+    assert failed.returncode != 0
+    assert "blocked" in failed.stderr
+    assert subprocess.run(["git", "log", "--format=%s"], capture_output=True, text=True,
+                          check=True).stdout.strip() == "initial"
+
+    (repo / "w.txt").write_text("clean\n", encoding="utf-8")
+    subprocess.run(["git", "add", "w.txt"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "now it works"], check=True)
+
+
+def test_installed_block_branch_stops_a_real_push(home, repo, tmp_path):
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "remote", "add", "origin", str(remote)], check=True)
+    folder = generate(home / "protect", "--pattern", "block-branch",
+                      "--hook", "pre-push", "--branch", "main")
+    installer.install(str(folder), trust=True)
+
+    blocked = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True)
+    assert blocked.returncode != 0
+    assert "blocked" in blocked.stderr
+    refs = subprocess.run(["git", "--git-dir", str(remote), "for-each-ref"],
+                          capture_output=True, text=True, check=True).stdout
+    assert refs == ""
+
+    subprocess.run(["git", "checkout", "-q", "-b", "feature"], check=True)
+    (repo / "f.txt").write_text("f\n", encoding="utf-8")
+    subprocess.run(["git", "add", "f.txt"], check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "on a branch"], check=True)
+    allowed = subprocess.run(["git", "push", "origin", "feature"], capture_output=True, text=True)
+    assert allowed.returncode == 0, allowed.stderr

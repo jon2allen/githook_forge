@@ -42,10 +42,35 @@ githook-forge init-unit branch-prefix --pattern prefix \
 githook-forge init-unit cleaner --pattern transform --text "WIP=draft" --text "TODO="
 ```
 
-`--hook` defaults to the pattern's own hook (`commit-msg` for all three);
-`--profile` is not needed, because the pattern picks it. Patterns ship for
-`append` and `prefix` on `commit-msg`/`prepare-commit-msg`, and `transform` on
-`pre-commit`/`pre-merge-commit`/`commit-msg`. Anything else stays hand-written.
+A blocker and two post-hooks are generated the same way:
+
+```bash
+# Refuse commits that stage a file containing a marker.
+githook-forge init-unit no-marker --pattern block-text \
+    --hook pre-commit --text "DO NOT COMMIT"
+
+# Refuse pushes that update or delete a protected branch (repeatable --branch).
+githook-forge init-unit protect-main --pattern block-branch --branch main
+
+# Print something after a commit or a branch switch.
+githook-forge init-unit summary --pattern commit-summary
+githook-forge init-unit notice --pattern notify --hook post-checkout \
+    --message "switched branches - rerun your setup"
+```
+
+`--hook` defaults to the pattern's own hook, and `--profile` is not needed because
+the pattern picks it (`transform` is the only no-code pattern). Coverage:
+
+| Pattern | Hooks | Option |
+|---|---|---|
+| `append`, `prefix` | `commit-msg`, `prepare-commit-msg` | `--text` |
+| `transform` | `commit-msg`, `pre-commit`, `pre-merge-commit` | `--text OLD=NEW`, repeatable |
+| `block-text` | `pre-commit`, `pre-merge-commit`, `commit-msg` | `--text` (the marker) |
+| `block-branch` | `pre-push`, `pre-rebase` | `--branch NAME`, repeatable |
+| `commit-summary` | `post-commit` | none |
+| `notify` | `post-commit`, `post-merge`, `post-checkout` | `--message` |
+
+Anything else stays hand-written.
 
 `github:` without `@ref` takes the latest release, or the default branch if there is
 none. A sdist on PyPI that ships the manifest installs as `pypi:name[==version]`.
@@ -139,11 +164,10 @@ exec "$(cd "$(dirname "$0")" && pwd)/$GITHOOK_FORGE_HOOK" "$@"
 Each unit lives in its own directory with a `githook_forge.toml` and `hook.py`
 (install with `githook-forge install --trust ./<unit-dir>`).
 
-The message examples here are the hand-written versions of what
-`init-unit --pattern append|prefix|transform` generates, so start with the
-generator and come back to these when you need behaviour it does not cover.
-`pre-merge-commit` takes the same input as `pre-commit`, so the first example
-below serves both.
+These are the hand-written versions of what `init-unit --pattern ...` generates,
+so start with the generator and come back when you need behaviour it does not
+cover. `pre-merge-commit` takes the same input as `pre-commit`, so the first
+example below serves both.
 
 ### `pre-commit` — block staged files containing a marker
 

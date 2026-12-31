@@ -91,8 +91,8 @@ githook-forge log [-n N] [--hook H] [--unit U] [--since 2h] [--json]
 githook-forge run <hook> [args...]              # manual dispatch
 githook-forge tui                               # space=toggle, i=install, l=logs, q=quit
 githook-forge init-unit <dir> [--profile text-transform] [--ci]
-githook-forge init-unit <dir> --pattern append|prefix|transform \
-    [--hook <hook>] [--text TEXT | --text OLD=NEW ...]   # ready-made starters
+githook-forge init-unit <dir> --pattern <pattern> [--hook <hook>] \
+    [--text TEXT | --text OLD=NEW ...] [--branch NAME] [--message TEXT]
 githook-forge verify <dir>
 githook-forge test <dir | name> [--trust]
 githook-forge sign <dir> --key <ssh key>
@@ -102,9 +102,14 @@ githook-forge config debug on|off          # trace every hook/stage/unit start+f
 githook-forge config diff-debug on|off     # show changed lines inline + full diff in the log
 ```
 
-`--pattern append` and `--pattern prefix` write a small `exec` unit with one
-settings block at the top. `--pattern transform` writes a `text-transform` unit
-instead: literal replacements only, no code, and no `--trust` needed to install it.
+Patterns, per hook: `append` and `prefix` on `commit-msg`/`prepare-commit-msg`,
+`transform` on `commit-msg`/`pre-commit`/`pre-merge-commit`, `block-text` on
+`pre-commit`/`pre-merge-commit`/`commit-msg`, `block-branch` on `pre-push`/`pre-rebase`,
+`commit-summary` on `post-commit`, `notify` on the three post-hooks.
+
+`append`, `prefix`, `block-*`, `commit-summary` and `notify` write a small `exec`
+unit with one settings block at the top. `transform` writes a `text-transform` unit
+instead: literal replacements only, no code, and no `--trust` to install it.
 Without `--pattern`, `init-unit` still writes the original `commit-msg` starter.
 
 With no `@ref`, a `github:` install takes the latest release, or the default branch

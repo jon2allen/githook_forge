@@ -261,7 +261,8 @@ def cmd_test(args) -> int:
 
 def cmd_init_unit(args) -> int:
     for f in conformance.init_unit(Path(args.path), args.profile, args.ci,
-                                   hook=args.hook, pattern=args.pattern, text=args.text):
+                                   hook=args.hook, pattern=args.pattern, text=args.text,
+                                   branch=args.branch, message=args.message):
         print(f"wrote {Path(args.path) / f}")
     return 0
 
@@ -380,7 +381,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pattern", choices=sorted(templates.PATTERNS), default=None,
                    help="a ready-made pattern instead of the plain starter")
     s.add_argument("--text", action="append", default=None, metavar="TEXT",
-                   help="text to add; for --pattern transform use --text OLD=NEW")
+                   help="text to add or the marker to block; OLD=NEW for transform")
+    s.add_argument("--branch", action="append", default=None, metavar="NAME",
+                   help="branch to protect (--pattern block-branch); repeatable")
+    s.add_argument("--message", action="append", default=None, metavar="TEXT",
+                   help="notice to print (--pattern notify)")
     s.add_argument("--ci", action="store_true")
     s = add("sign", cmd_sign, "sign a unit with an SSH key")
     s.add_argument("path")
