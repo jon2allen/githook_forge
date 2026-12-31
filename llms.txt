@@ -1,0 +1,18 @@
+# githook_forge
+
+> One place to manage git hooks: install, enable, disable and remove hook
+> "units" that run in a fixed order for every repository, with an execution
+> log and a terminal UI. Python 3.11+, standard library only, MIT licensed.
+
+## Docs
+
+- [README.md](README.md): quick start, dispatch order, commands, safety, testing
+- [SKILLS.md](SKILLS.md): unit authoring guide — manifest schema v1, profiles, patterns
+- [docs/installation_notes.md](docs/installation_notes.md): clean-slate prep and full backout
+- [docs/githooks-tutorial.md](docs/githooks-tutorial.md): what each hook type can do
+- [docs/windows.md](docs/windows.md): Windows compatibility notes
+
+## External
+
+- [Git hooks reference](https://git-scm.com/docs/githooks)
+- [Pro Git: Git Hooks](https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks)

@@ -11,6 +11,8 @@ the matching unit.
 
 ## Docs
 
+- [SKILLS.md](SKILLS.md) — the unit authoring guide: manifest schema v1,
+  profiles, patterns, and chaining.
 - [Installation notes](docs/installation_notes.md) — clean-slate machine
   prep, version floors, optional nice-to-haves, and a full backout to no
   git hooks.
