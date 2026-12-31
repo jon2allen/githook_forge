@@ -67,35 +67,29 @@ def _cpu_limit(seconds: int):
     return apply
 
 
-def _descendants(pid: int) -> list:
-    listing = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout
-    children = {}
-    for line in listing.splitlines():
-        child, parent = (int(x) for x in line.split())
-        children.setdefault(parent, []).append(child)
-    found, queue = [], [pid]
-    while queue:
-        for child in children.get(queue.pop(), []):
-            found.append(child)
-            queue.append(child)
-    return found
+def _kill_group(proc: subprocess.Popen) -> None:
+    """Kill the child's whole process group, falling back to the process itself."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, AttributeError):
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
 
 
 def run(cmd: list, stdin_data: bytes | None, env: dict, timeout: int) -> tuple:
     """Run a unit. Returns (exit code, timed_out)."""
     proc = subprocess.Popen(cmd, stdin=None if stdin_data is None else subprocess.PIPE,
-                            env=env, preexec_fn=_cpu_limit(timeout))
+                            env=env, start_new_session=True,
+                            preexec_fn=_cpu_limit(timeout))
     try:
         proc.communicate(input=stdin_data, timeout=timeout)
         return proc.returncode, False
     except subprocess.TimeoutExpired:
-        for pid in _descendants(proc.pid) + [proc.pid]:
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+        _kill_group(proc)
         proc.communicate()
         return 2, True
     except BaseException:
-        proc.kill()
+        _kill_group(proc)
         raise

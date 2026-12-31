@@ -499,3 +499,62 @@ def test_log_redaction_and_since():
     assert redact(["https://user:tok@host/r.git", "origin"]) == ["https://***@host/r.git", "origin"]
     assert parse_since("2026-01-02") == "2026-01-02T00:00:00Z"
     assert parse_since("1h") < parse_since("5m")
+
+
+def test_read_log_limit_zero_returns_empty(home):
+    from githook_forge.execlog import log_event, read_log
+    log_event({"event": "dispatch", "hook": "pre-commit"})
+    assert len(read_log()) == 1
+    assert read_log(limit=0) == []
+
+
+@pytest.mark.parametrize("bad_record", [
+    {"name": "u", "hooks": ["pre-commit"], "priority": 100},  # missing state/flags/sha256
+    {"name": "u", "hooks": ["pre-commit"], "priority": 100, "state": "bogus",
+     "mutating": False, "continue_on_error": False, "sha256": "abc", "entry": "hook.py"},
+    {"name": "u", "hooks": ["pre-commit"], "priority": 100, "state": "enabled",
+     "mutating": False, "continue_on_error": False, "sha256": "abc", "entry": "hook.py",
+     "disabled_hooks": "pre-commit"},
+    {"name": "u", "hooks": [123], "priority": 100, "state": "enabled",
+     "mutating": False, "continue_on_error": False, "sha256": "abc", "entry": "hook.py"},
+    {"name": "u", "hooks": ["pre-comit"], "priority": 100, "state": "enabled",
+     "mutating": False, "continue_on_error": False, "sha256": "abc", "entry": "hook.py"},
+    {"name": "u", "hooks": ["pre-commit"], "priority": 100, "state": "enabled",
+     "mutating": False, "continue_on_error": False, "sha256": "abc", "entry": 42},
+    {"name": "u", "hooks": ["pre-commit"], "priority": 100, "state": "enabled",
+     "mutating": False, "continue_on_error": False, "sha256": "abc", "entry": "hook.py",
+     "timeout": "fast"},
+    {"name": "u", "hooks": ["commit-msg"], "priority": 100, "state": "enabled",
+     "mutating": False, "continue_on_error": False, "sha256": "abc",
+     "profile": "text-transform", "transform": {"mode": "map", "replace_map": []}},
+    {"name": "u", "hooks": ["post-commit"], "priority": 100, "state": "enabled",
+     "mutating": True, "continue_on_error": False, "sha256": "abc",
+     "profile": "text-transform", "transform": {"mode": "map", "replace_map": {"a": "b"}}},
+])
+def test_malformed_registry_record_raises_registry_error(home, bad_record):
+    import json
+    from githook_forge.registry import Registry, RegistryError
+    reg = Registry()
+    reg.file.parent.mkdir(parents=True, exist_ok=True)
+    reg.file.write_text(json.dumps({"schema": 1, "units": {"u": bad_record}}), encoding="utf-8")
+    with pytest.raises(RegistryError):
+        reg.load()
+
+
+def test_sandbox_timeout_kills_process_group_without_ps(home):
+    import os
+    import sys
+    from githook_forge import sandbox
+    pid_file = home / "grandchild.pid"
+    script = (
+        "import subprocess, sys, time\n"
+        f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+        f"open({str(pid_file)!r}, 'w').write(str(p.pid))\n"
+        "time.sleep(30)\n"
+    )
+    rc, timed_out = sandbox.run([sys.executable, "-c", script], None, os.environ.copy(), timeout=1)
+    assert (rc, timed_out) == (2, True)
+    if pid_file.exists():
+        gpid = int(pid_file.read_text().strip())
+        with pytest.raises(ProcessLookupError):
+            os.kill(gpid, 0)

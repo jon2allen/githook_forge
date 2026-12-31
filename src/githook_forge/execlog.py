@@ -62,6 +62,6 @@ def read_log(file: Path | None = None, limit: int | None = None,
     if since:
         start = parse_since(since)
         events = [e for e in events if e.get("ts", "") >= start]
-    if limit:
-        events = events[-limit:]
+    if limit is not None:
+        events = [] if limit <= 0 else events[-limit:]
     return events

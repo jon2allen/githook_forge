@@ -6,12 +6,56 @@ import time
 from pathlib import Path
 
 from . import SCHEMA_VERSION
-from .manifest import DEFAULT_TIMEOUT, KNOWN_HOOKS, Unit
+from .manifest import DEFAULT_TIMEOUT, KNOWN_HOOKS, TEXT_HOOKS, Unit, validate_transform_spec
 from .paths import debug_file, diff_debug_file, fail_closed_file, registry_file, units_dir
 
 
 class RegistryError(Exception):
     """The registry file exists but cannot be used."""
+
+
+def _validate_record(name: str, r) -> None:
+    if not isinstance(r, dict) or r.get("name") != name:
+        raise ValueError(f"bad record {name!r}")
+    hooks = r.get("hooks")
+    if not isinstance(hooks, list) or not all(isinstance(h, str) and h in KNOWN_HOOKS for h in hooks):
+        raise ValueError(f"bad hooks in {name!r}")
+    if r.get("state") not in ("enabled", "disabled"):
+        raise ValueError(f"bad state in {name!r}")
+    if type(r.get("priority")) is not int:
+        raise ValueError(f"bad priority in {name!r}")
+    if not isinstance(r.get("mutating"), bool) or not isinstance(r.get("continue_on_error"), bool):
+        raise ValueError(f"bad flags in {name!r}")
+    if not isinstance(r.get("sha256"), str):
+        raise ValueError(f"bad sha256 in {name!r}")
+    profile = r.get("profile", "exec")
+    if profile not in ("exec", "text-transform"):
+        raise ValueError(f"bad profile in {name!r}")
+    if profile == "exec" and "entry" not in r:
+        raise ValueError(f"missing entry in {name!r}")
+    entry = r.get("entry", "")
+    if not isinstance(entry, str):
+        raise ValueError(f"bad entry in {name!r}")
+    if profile == "text-transform":
+        if entry:
+            raise ValueError(f"text-transform unit {name!r} cannot have entry")
+        bad_hooks = [h for h in hooks if h not in TEXT_HOOKS]
+        if bad_hooks:
+            raise ValueError(f"text-transform {name!r} has unsupported hooks: {', '.join(bad_hooks)}")
+        errors = validate_transform_spec(r.get("transform"))
+        if errors:
+            raise ValueError(f"bad transform in {name!r}: {'; '.join(errors)}")
+    if "disabled_hooks" in r:
+        off = r["disabled_hooks"]
+        if not isinstance(off, list) or not all(isinstance(h, str) and h in KNOWN_HOOKS for h in off):
+            raise ValueError(f"bad disabled_hooks in {name!r}")
+    if "trusted" in r and not isinstance(r["trusted"], bool):
+        raise ValueError(f"bad trusted flag in {name!r}")
+    if "sandbox" in r and not isinstance(r["sandbox"], bool):
+        raise ValueError(f"bad sandbox flag in {name!r}")
+    if "timeout" in r and r["timeout"] is not None:
+        if type(r["timeout"]) is not int or r["timeout"] <= 0:
+            raise ValueError(f"bad timeout in {name!r}")
 
 
 class Registry:
@@ -28,12 +72,13 @@ class Registry:
             raise RegistryError(f"cannot read {self.file}: {e}") from e
         try:
             data = json.loads(text)
-            if data.get("schema") != SCHEMA_VERSION:
-                raise ValueError(f"unsupported schema {data.get('schema')!r}")
-            for name, r in data["units"].items():
-                if r["name"] != name or not isinstance(r["hooks"], list):
-                    raise ValueError(f"bad record {name!r}")
-                int(r["priority"])
+            if not isinstance(data, dict) or data.get("schema") != SCHEMA_VERSION:
+                raise ValueError(f"unsupported schema {data.get('schema') if isinstance(data, dict) else data!r}")
+            units = data["units"]
+            if not isinstance(units, dict):
+                raise ValueError("units must be an object")
+            for name, r in units.items():
+                _validate_record(name, r)
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             raise RegistryError(f"corrupt registry {self.file}: {e!r}") from e
         return data

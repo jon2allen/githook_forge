@@ -94,16 +94,11 @@ def _validate_exec(unit: Unit, unit_dir: Path) -> list:
     return []
 
 
-def _validate_transform(unit: Unit) -> list:
+def validate_transform_spec(spec) -> list:
+    """Validate a [transform] dict. Returns a list of error strings."""
     errors = []
-    if unit.entry:
-        errors.append("text-transform units ship no code: entry is not allowed")
-    bad_hooks = [h for h in unit.hooks if h not in TEXT_HOOKS]
-    if bad_hooks:
-        errors.append(f"text-transform only supports {', '.join(TEXT_HOOKS)}; not {', '.join(bad_hooks)}")
-    spec = unit.transform
     if not isinstance(spec, dict):
-        return errors + ["[transform] block is required for text-transform"]
+        return ["[transform] block is required for text-transform"]
     unknown = set(spec) - {"mode", "strip_ranges", "replace_map", "max_input_bytes"}
     if unknown:
         errors.append(f"unknown [transform] keys: {', '.join(sorted(unknown))}")
@@ -134,6 +129,16 @@ def _validate_transform(unit: Unit) -> list:
     if type(size) is not int or not 0 < size <= MAX_INPUT_LIMIT:
         errors.append(f"transform.max_input_bytes must be 1..{MAX_INPUT_LIMIT}")
     return errors
+
+
+def _validate_transform(unit: Unit) -> list:
+    errors = []
+    if unit.entry:
+        errors.append("text-transform units ship no code: entry is not allowed")
+    bad_hooks = [h for h in unit.hooks if h not in TEXT_HOOKS]
+    if bad_hooks:
+        errors.append(f"text-transform only supports {', '.join(TEXT_HOOKS)}; not {', '.join(bad_hooks)}")
+    return errors + validate_transform_spec(unit.transform)
 
 
 def load_manifest(unit_dir: Path) -> Unit:
